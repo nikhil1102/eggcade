@@ -83,14 +83,14 @@ function swing(c, p, power, motion) {
   const raw = b.t - (motion ? 0.06 : 0) - b.T;            // negative = early. A motion swing is felt a moment after it starts.
   const d = p.bot ? raw : raw - 0.7 * (p.tOff || 0);      // each player's steady lag (TV delay, Wi-Fi) is learned and taken out
   if (d < -G.window) { // far too early: a whiff, and a short wait before the next try, so flailing doesn't pay
-    p.lock = 0.7; c.sfx.whoosh(); say(G, p.x, p.y - 70, 'Too early!', '#fff6e6', 34); tell(c, p, 'Too early!');
+    p.lock = 0.7; c.sfx.whoosh(); say(G, p.x, p.y - 70, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
     return;
   }
   if (d > G.window) return; // too late; the miss is called when the ball has gone past
   if (!p.bot) p.tOff = clamp((p.tOff || 0) + (raw - (p.tOff || 0)) * 0.2, -0.06, 0.2);
   const q = 1 - Math.abs(d) / G.window;
   const word = q > 0.8 ? 'PERFECT!' : q > 0.45 ? 'Good' : d < 0 ? 'Early' : 'Late';
-  say(G, b.to.x, b.to.y - 80, word, q > 0.8 ? '#ffc21a' : '#fff6e6', q > 0.8 ? 52 : 36);
+  say(G, b.to.x, b.to.y - 80, word, q > 0.8 ? '#ffc21a' : '#fff6e6', q > 0.8 ? 32 : 22);
   tell(c, p, word, q > 0.8 ? [30, 30, 60] : 25);
   launch(c, p, q, power, false);
 }
@@ -169,6 +169,7 @@ export default {
       if (G.t > 1.5) { const w = G.score[0] >= WIN ? 0 : G.score[1] >= WIN ? 1 : null; if (w != null) G.done = w; else startServe(c); }
     }
   },
+  contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
   winLabel(c) { return TEAMS[c.G.done]?.name; },
   labelColor(c, p) { return TEAMS[p.team]?.c; },
@@ -230,7 +231,7 @@ export default {
       g.fillStyle = '#ffc21a'; g.strokeStyle = '#17120f'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(p.x - 15, y - 20); g.lineTo(p.x + 15, y - 20); g.lineTo(p.x, y); g.closePath(); g.fill(); g.stroke();
     }
-    if (G.phase === 'serve') { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 16), p.y - 44 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
+    if (G.phase === 'serve' && G.hitter) { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 16), p.y - 44 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
     if (b) {
       const pos = ballAt(b), r = 15 * (1 + pos.h / 320);
       b.trail.forEach(([x, y], i) => { // a comet tail; a smash sets it on fire
@@ -243,13 +244,13 @@ export default {
     }
     g.textAlign = 'center';
     for (const f of G.fx) {
-      g.globalAlpha = 1 - f.t; g.font = `400 ${f.size}px "Jersey 25", monospace`;
+      g.globalAlpha = 1 - f.t; g.font = `800 ${f.size}px Unbounded, system-ui`;
       g.lineWidth = 6; g.strokeStyle = '#17120f'; g.strokeText(f.text, f.x, f.y - f.t * 50); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - f.t * 50);
     }
     g.globalAlpha = 1;
     if (G.phase === 'dead' && G.call) {
       const s = Math.min(1, G.call.t * 6);
-      g.font = `400 ${Math.round(150 * (0.6 + 0.4 * s))}px "Jersey 25", monospace`;
+      g.font = `800 ${Math.round(92 * (0.6 + 0.4 * s))}px Unbounded, system-ui`;
       g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(G.call.text, 0, 30); g.fillStyle = G.call.c; g.fillText(G.call.text, 0, 30);
     }
   },

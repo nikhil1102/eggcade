@@ -2,8 +2,8 @@
 
 Party games for one room. Your TV is the arcade machine, and every phone is a controller you tilt, tap and swing. 2 to 8 players, nothing to install, no accounts.
 
-![Eggcade start screen](docs/screenshots/home.jpg)
-![Tomato Tennis mid-rally](docs/screenshots/tomato-tennis.jpg)
+![The lobby, with Tomato Tennis picked](docs/screenshots/lobby.jpg)
+![A match being won](docs/screenshots/winner.jpg)
 
 ## The games
 
@@ -84,7 +84,7 @@ Open `http://localhost:8765/host.html?local=1` and the join link in other tabs. 
 - `js/games/*.js`: one file per game, listed in `js/games/index.js`. Copy one to make a new game.
 - `play.html`, `js/play.js`: the phone controller
 - `js/net.js`: connection (PeerJS, plus a local test mode)
-- `js/pixels.js`: the pixel-art icons · `js/shared.js`: the egg drawing · `js/audio.js`: all sound, generated in code
+- `js/icons.js`: the game icons · `js/shared.js`: the egg drawing · `js/audio.js`: all sound, generated in code
 - `css/base.css`: colours, type and buttons shared by every page
 - `vendor/`: PeerJS 1.5.4, qrcode-generator 1.4.4 and jsQR 1.4.0, bundled so the game has no build step
 

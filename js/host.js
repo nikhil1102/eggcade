@@ -3,7 +3,7 @@ import { COLORS, MAX_PLAYERS, drawEgg } from './shared.js';
 import { unlockAudio, sfx, sizzle, setMuted, isMuted } from './audio.js';
 import { GAMES, ORDER } from './games/index.js';
 import { R0 } from './games/pan.js';
-import { sprite, paintSprites } from './pixels.js';
+import { sprite, paintSprites } from './icons.js';
 
 // This file is the shared core: the room, players, lobby, match flow, egg physics and drawing.
 // The rules of each game live in js/games/*.js.
@@ -31,9 +31,24 @@ let phase = 'lobby', phaseT = 0, playT = 0, round = 0, target = 3, lastWinners =
 let picked = 'rumble', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, introT = 0;
 try { const s = sessionStorage.getItem('yolk-game'); if (s === 'shuffle' || ORDER.includes(s)) picked = s; } catch {}
 let shake = 0;
+const confetti = [], PARTY = ['#ffc21a', '#ff3d8b', '#33e1ff', '#3df2a0', '#f3ecd8', '#5b2bd1'];
+function party() { if (REDUCED) return; for (let i = 0; i < 220; i++) confetti.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.8, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3, s: Math.random() * 6, w: 8 + Math.random() * 8, h: 12 + Math.random() * 10, c: PARTY[i % PARTY.length] }); }
 const parts = [];
 let net = null, code = null;
-const cur = () => phase === 'lobby' ? GAMES.rumble : game; // the lobby is a practice pan
+let pv = GAMES.rumble, pvT = 0; // the lobby shows the arena of whichever game is picked, as a practice space
+const cur = () => phase === 'lobby' ? pv : game;
+function preview(id) {
+  pv = GAMES[id] || GAMES.rumble; pvT = 0;
+  const list = [...players.values()];
+  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, crumbs: 0 });
+  G = pv.setup(api, list) || {};
+}
+const previewPick = () => preview(picked === 'shuffle' ? ORDER[0] : picked);
+function lobbyBot(p) { // bots just mill about while everyone joins
+  p.botWob = (p.botWob || Math.random() * 6) + 0.02;
+  const d = Math.hypot(p.x, p.y), pull = d > 150 ? 0.6 : 0;
+  return { x: Math.sin(p.botWob * 1.7) * 0.5 - (p.x / (d || 1)) * pull, y: Math.cos(p.botWob * 1.3) * 0.5 - (p.y / (d || 1)) * pull };
+}
 
 /* ---------- room ---------- */
 function openRoom() {
@@ -147,8 +162,23 @@ function onMsg(pid, m) {
     case 'lobby': if (phase === 'matchEnd') toLobby(); break;
     case 'pick': if (p === boss()) setPicked(m.id); break;
     case 'bot': if (p === boss() && phase === 'lobby') el.bot.click(); break;
+    case 'emote': emote(p, m.e); break;
     case 'bye': markGone(p); break;
   }
+}
+
+// Reactions from the phones float up the big screen, so players who are out still get to make noise.
+const EMOTES = ['😂', '🔥', '👏', '😱'];
+function emote(p, i) {
+  const now = performance.now();
+  if (!EMOTES[i] || phase === 'lobby' || now - (p.emoteAt || 0) < 350) return;
+  p.emoteAt = now;
+  const box = $('#emotes'); if (box.childElementCount > 40) return;
+  const n = document.createElement('span');
+  n.style.left = `${6 + Math.random() * 84}%`; n.style.setProperty('--c', COLORS[p.ci].c);
+  n.textContent = EMOTES[i];
+  const who = document.createElement('small'); who.textContent = p.name; n.append(who);
+  box.append(n); setTimeout(() => n.remove(), 2700);
 }
 
 function sendYou(p) {
@@ -176,7 +206,7 @@ let autoTimer = null;
 function maybeAutoStart() {
   clearTimeout(autoTimer);
   const a = active();
-  if (phase === 'lobby' && a.length >= 2 && a.every(p => p.ready)) {
+  if (phase === 'lobby' && a.length >= 2 && a.every(p => p.ready) && a.some(p => !p.bot)) { // a room of only bots waits for a person
     el.hint.textContent = 'Everyone is ready — starting…';
     autoTimer = setTimeout(() => { if (phase === 'lobby' && active().every(p => p.ready) && canStart()) startMatch(); }, 1500);
   }
@@ -187,12 +217,13 @@ function setPhase(p) { phase = p; phaseT = 0; broadcastState(); renderLobby(); r
 function setPicked(id) {
   if (!(id === 'shuffle' || ORDER.includes(id)) || !(phase === 'lobby' || phase === 'matchEnd')) return;
   picked = id; try { sessionStorage.setItem('yolk-game', id); } catch {}
+  if (phase === 'lobby') previewPick();
   renderLobby(); broadcastState();
 }
 const purgeTemps = () => { for (const p of [...players.values()]) if (p.temp) players.delete(p.pid); };
 
 function startMatch() {
-  clearTimeout(autoTimer);
+  clearTimeout(autoTimer); confetti.length = 0;
   for (const p of players.values()) { p.score = 0; p.spectator = false; }
   round = 0; lastWinners = []; lastGame = null;
   nextRound();
@@ -221,14 +252,16 @@ function endRound(winners) {
   lastWinners = (champs.length ? champs : winners).map(p => p.name);
   sfx.win();
   setPhase(champs.length ? 'matchEnd' : 'roundEnd');
+  if (champs.length) party();
   if (champs.length) banner(`${names(champs.map(p => p.name))} win${champs.length > 1 ? '' : 's'}!`, 'Top of the board. Rematch?', true);
   else if (winners.length) banner(label, `take${winners.length > 1 && !game.winLabel ? '' : 's'} round ${round}${real.length === 1 ? ` · ${real[0].score}/${target}` : ''}`);
   else banner(game.nobody || 'Scrambled!', 'Nobody takes that one');
 }
 function toLobby() {
   purgeTemps();
-  G = { panR: R0 }; phase = 'lobby'; roundKey++;
-  for (const p of players.values()) { p.ready = p.bot; p.spectator = false; spawnLobby(p); }
+  phase = 'lobby'; roundKey++; confetti.length = 0;
+  for (const p of players.values()) { p.ready = p.bot; p.spectator = false; }
+  previewPick();
   hideBanner();
   el.lobby.classList.remove('away');
   setPhase('lobby');
@@ -241,12 +274,12 @@ function spawnLobby(p) {
 /* ---------- physics ---------- */
 const eggsNow = () => [...players.values()].filter(p => p.alive && p.fall < 0);
 function inputOf(p, now) {
-  if (p.bot) return (phase === 'play' || phase === 'lobby') && cur().bot ? cur().bot(api, p) : ZERO;
+  if (p.bot) return phase === 'lobby' ? lobbyBot(p) : phase === 'play' && game.bot ? game.bot(api, p) : ZERO;
   if (!p.connected || now - p.in.t > STALE_MS) return ZERO;
   return p.in;
 }
 function tryDash(p) {
-  if (!(phase === 'play' || phase === 'lobby') || cur().controls !== 'roll' || !p.alive || p.fall >= 0 || p.cd > 0) return;
+  if (!(phase === 'lobby' || (phase === 'play' && game.controls === 'roll')) || !p.alive || p.fall >= 0 || p.cd > 0) return;
   const i = p.bot ? (p.lastIn || ZERO) : inputOf(p, performance.now());
   let dx = i.x, dy = i.y, l = Math.hypot(dx, dy);
   if (l < 0.2) { dx = p.vx; dy = p.vy; l = Math.hypot(dx, dy); }
@@ -273,6 +306,7 @@ function wallRect(eggs, hw, hh) {
 }
 
 function step(dt) {
+  if (phase === 'lobby' && picked === 'shuffle') { pvT += dt; if (pvT > 4) preview(ORDER[(ORDER.indexOf(pv.id) + 1) % ORDER.length]); } // Shuffle flicks through the games
   const now = performance.now(), gm = cur();
   const moving = phase === 'play' || phase === 'lobby';
   if (phase === 'play') playT += dt;
@@ -281,7 +315,7 @@ function step(dt) {
     p.dashT = Math.max(0, p.dashT - dt); p.cd = Math.max(0, p.cd - dt); p.hitT = Math.max(0, p.hitT - dt);
     p.blink -= dt; if (p.blink < -3 - Math.random() * 3) p.blink = 0.12;
   }
-  if (gm.physics !== false) {
+  if (gm.physics !== false || phase === 'lobby') {
     for (const p of eggs) {
       const i = moving ? inputOf(p, now) : ZERO, k = gm.speed?.(api, p) ?? 1;
       p.lastIn = i;
@@ -332,7 +366,7 @@ function step(dt) {
     const w = gm.over(api);
     if (w) endRound(w);
   } else if (phase === 'roundEnd' && phaseT > 3) { hideBanner(); nextRound(); }
-  sizzle(phase === 'play' ? 1 : phase === 'lobby' ? 0.4 : 0.6);
+  sizzle(phase === 'play' && game.id === 'rumble' ? 1 : 0); // only the hot pan sizzles, and quietly
 }
 const tick = { last: null };
 
@@ -414,7 +448,15 @@ function draw(t) {
       if (p.cd > 0 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.cd / DASH_CD)); g.stroke(); }
     }
   }
-  if (phase !== 'lobby') gm.drawTop?.(api, g, t);
+  gm.drawTop?.(api, g, t);
+  if (confetti.length) { // match won: it rains
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i]; c.vy += 0.12; c.x += c.vx + Math.sin(t / 300 + c.s) * 1.2; c.y += c.vy; c.a += c.va;
+      if (c.y > H + 30) { confetti.splice(i, 1); continue; }
+      g.save(); g.translate(c.x, c.y); g.rotate(c.a); g.fillStyle = c.c; g.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * Math.abs(Math.cos(c.a * 1.3))); g.restore();
+    }
+  }
 }
 function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
 
@@ -438,7 +480,7 @@ function renderLobby() {
   const n = active().length;
   el.start.disabled = n < 2;
   el.bot.disabled = players.size >= MAX_PLAYERS;
-  el.hint.textContent = n === 0 ? '' : n === 1 ? 'One more player needed. Invite a friend or add a bot.' : 'Tap Ready on your phone, or press Start.';
+  el.hint.textContent = n === 1 ? 'One more player needed. Invite a friend or add a bot.' : '';
 }
 function renderScore() {
   el.score.hidden = phase === 'lobby';
@@ -477,6 +519,7 @@ if (new URLSearchParams(location.search).has('nogate')) $('#gate').hidden = true
 $('#lineup').innerHTML = ORDER.map(id => `<li><i>${sprite(id)}</i>${esc(GAMES[id].name)}</li>`).join('');
 paintSprites();
 openRoom();
+previewPick();
 renderLobby();
 requestAnimationFrame(frame);
 // for automated tests

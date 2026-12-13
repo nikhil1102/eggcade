@@ -1,12 +1,10 @@
-/* Eggcade: shared look. An arcade cabinet at night: indigo dark, phosphor cream, marquee yellow, magenta and cyan side-art. */
+/* Eggcade: shared look. An arcade at night: deep indigo, cream type, marquee yellow, magenta and cyan neon. Smooth, not pixelated. */
 :root {
   --ink:#15112b; --ink2:#1c1740; --panel:#251e52; --line:#41378a;
   --cream:#f3ecd8; --dim:#aaa2d6;
   --yolk:#ffc21a; --pink:#ff3d8b; --cyan:#33e1ff; --mint:#3df2a0; --violet:#5b2bd1; --red:#ff5a4e;
-  --display:'Jersey 25', 'Jersey 15', 'Courier New', monospace;
+  --display:'Unbounded', system-ui, sans-serif;
   --body:'Chakra Petch', system-ui, sans-serif;
-  /* stepped corners, like a sprite */
-  --notch:polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px));
 }
 [hidden] { display:none !important }
 * { box-sizing:border-box; min-width:0 }
@@ -22,17 +20,17 @@ body {
 p { margin:0 }
 
 /* the marquee */
-.logo { margin:0; display:flex; align-items:center; gap:.2em; font:400 clamp(52px, 5.4vw, 84px)/.82 var(--display); letter-spacing:.03em; color:var(--yolk); text-shadow:.05em .05em 0 var(--pink), .1em .1em 0 var(--violet) }
-.logo i { display:block; height:.86em; aspect-ratio:10/12; flex:none; filter:drop-shadow(.05em .05em 0 var(--violet)) }
+.logo { margin:0; display:flex; align-items:center; gap:.16em; font:800 clamp(32.2px, 3.3vw, 52.1px)/.82 var(--display); letter-spacing:-.01em; color:var(--yolk); text-shadow:.045em .045em 0 var(--pink), .09em .09em 0 var(--violet) }
+.logo i { display:block; height:1em; aspect-ratio:40/48; flex:none; filter:drop-shadow(.05em .05em 0 var(--violet)) }
 [data-px] svg { display:block; width:100%; height:100% }
 
 button, .btn {
-  font:400 26px/1 var(--display); letter-spacing:.04em; border:0; padding:12px 18px; min-height:52px; cursor:pointer;
-  color:var(--ink); background:var(--yolk); clip-path:var(--notch); box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);
+  font:800 16.1px/1 var(--display); letter-spacing:-.01em; border:0; padding:12px 18px; min-height:52px; cursor:pointer;
+  color:var(--ink); background:var(--yolk); border-radius:14px; box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);
   text-decoration:none; display:inline-grid; place-items:center; text-align:center;
 }
 button:not(:disabled):active, .btn:active { transform:translateY(2px); box-shadow:inset 0 -2px 0 rgba(0,0,0,.22) }
 button:disabled { opacity:.35; cursor:default }
-button:focus-visible, .btn:focus-visible, select:focus-visible { outline:3px solid var(--cyan); outline-offset:-5px }
+button:focus-visible, .btn:focus-visible, select:focus-visible { outline:3px solid var(--cyan); outline-offset:3px }
 .ghost { background:var(--panel); color:var(--cream); box-shadow:inset 0 0 0 2px var(--line), inset 0 -6px 0 rgba(0,0,0,.28) }
 .small { font-size:14px; color:var(--dim) }

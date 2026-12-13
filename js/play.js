@@ -1,6 +1,6 @@
 import { joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
-import { paintSprites } from './pixels.js';
+import { paintSprites } from './icons.js';
 paintSprites();
 
 const $ = s => document.querySelector(s);
@@ -14,7 +14,7 @@ if (!pid) { pid = uid(); store.set('yolk-pid', pid, sessionStorage); }
 const ui = { name: $('#name'), room: $('#room'), joinErr: $('#joinErr'), permErr: $('#permErr'), me: $('#me'), status: $('#status'),
   big: $('#big'), ring: $('#ring circle'), pad: $('#pad'), wait: $('#wait'), waitText: $('#waitText'), ready: $('#readyBtn'),
   start: $('#startBtn'), mode: $('#modeBtn'), lobbyBar: $('#lobbyBar'), endBar: $('#endBar'), stick: $('#stick'), knob: $('#knob'), av: $('#avatar'),
-  meter: $('#meter i'), motion: $('#motionBtn'), boss: $('#bossBar'), gameSel: $('#gameSel'), addBot: $('#addBotBtn') };
+  meter: $('#meter i'), motion: $('#motionBtn'), emotes: $('#emoteBar'), boss: $('#bossBar'), gameSel: $('#gameSel'), addBot: $('#addBotBtn') };
 ui.name.value = store.get('yolk-name') || '';
 ui.room.value = cleanCode(qs.get('room') || store.get('yolk-room', sessionStorage) || '');
 
@@ -96,6 +96,7 @@ function render() {
   const w = s.winners || [], won = w.includes(me.name), who = joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
   ui.lobbyBar.hidden = s.phase !== 'lobby';
   ui.endBar.hidden = s.phase !== 'matchEnd';
+  ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
   ui.ready.classList.toggle('on', !!s.ready);
   ui.ready.textContent = s.ready ? 'Ready ✓' : "I'm ready";
   ui.start.hidden = !s.canStart;
@@ -292,6 +293,7 @@ $('#againBtn').onclick = () => net?.send({ t: 'again' });
 $('#lobbyBtn').onclick = () => net?.send({ t: 'lobby' });
 ui.gameSel.onchange = () => { net?.send({ t: 'pick', id: ui.gameSel.value }); ui.gameSel.blur(); };
 ui.addBot.onclick = () => net?.send({ t: 'bot' });
+ui.emotes.onclick = e => { const b = e.target.closest('[data-e]'); if (b) { net?.send({ t: 'emote', e: +b.dataset.e }); buzz(10); } };
 
 /* keyboard, for playing or testing on a laptop: arrows or WASD to roll, space to dash or run */
 const keys = new Set();

@@ -1,0 +1,42 @@
+// Small vector icons, drawn in code so they stay sharp at any size and add no image downloads.
+const S = (box, body) => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
+const O = 'stroke="#15112b" stroke-width="1.6" stroke-linejoin="round"';
+
+const ICONS = {
+  egg: S('0 0 40 48', `
+    <path d="M20 2C33 2 38 22 38 30C38 41 30 46 20 46C10 46 2 41 2 30C2 22 7 2 20 2Z" fill="#ffc21a" stroke="#15112b" stroke-width="2.4"/>
+    <path d="M20 2C33 2 38 22 38 30C38 41 30 46 20 46C26 40 30 30 30 22C30 12 25 4 20 2Z" fill="#f0a400" opacity=".6"/>
+    <ellipse cx="13" cy="15" rx="3.2" ry="5.5" fill="#fff6d8" transform="rotate(-24 13 15)"/>
+    <circle cx="14" cy="28" r="2.6" fill="#15112b"/><circle cx="26" cy="28" r="2.6" fill="#15112b"/>
+    <path d="M15 35Q20 39.5 25 35" fill="none" stroke="#15112b" stroke-width="2.4" stroke-linecap="round"/>`),
+  rumble: S('0 0 32 32', `
+    <rect x="21" y="13.5" width="10" height="5" rx="2.5" fill="#6c63a8" ${O}/>
+    <circle cx="13" cy="16" r="11.5" fill="#3a3170" ${O}/><circle cx="13" cy="16" r="8.5" fill="#251e52"/>
+    <ellipse cx="13" cy="16.5" rx="4.2" ry="5" fill="#ffc21a" ${O}/>`),
+  tennis: S('0 0 32 32', `
+    <circle cx="16" cy="18" r="11.5" fill="#ff3b4e" ${O}/>
+    <ellipse cx="11.5" cy="14" rx="2.6" ry="4" fill="#ff9aa2" transform="rotate(-30 11.5 14)"/>
+    <path d="M16 9L12 4L16 6L17 2L19 6L23 4L19.5 9Z" fill="#3df2a0" ${O}/>`),
+  butter: S('0 0 32 32', `
+    <ellipse cx="16" cy="24" rx="14" ry="4.5" fill="#33e1ff" ${O}/>
+    <path d="M5 12L21 9L27 12L27 20L11 23L5 20Z" fill="#ffe27a" ${O}/>
+    <path d="M5 12L11 15L27 12M11 15L11 23" fill="none" ${O}/>`),
+  pepper: S('0 0 32 32', `
+    <path d="M17 8C24 8 27 14 25 20C23 26 17 30 9 30C13 26 12 22 11 17C10 12 12 8 17 8Z" fill="#ff3b4e" ${O}/>
+    <path d="M17 8C16 5 18 3 21 2" fill="none" stroke="#3df2a0" stroke-width="3" stroke-linecap="round"/>
+    <path d="M16 12C14 14 14 17 15 20" fill="none" stroke="#ff9aa2" stroke-width="2" stroke-linecap="round"/>`),
+  crumbs: S('0 0 32 32', `
+    <circle cx="11" cy="12" r="6.5" fill="#e0a85a" ${O}/><circle cx="22" cy="19" r="5.5" fill="#ffc21a" ${O}/>
+    <circle cx="10" cy="24" r="3.5" fill="#e0a85a" ${O}/><circle cx="23" cy="7" r="2.5" fill="#e0a85a" ${O}/>`),
+  shuffle: S('0 0 32 32', `
+    <rect x="4" y="4" width="24" height="24" rx="6" fill="#f3ecd8" ${O}/>
+    <circle cx="11" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="21" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="16" cy="16" r="2.4" fill="#ff3d8b"/>
+    <circle cx="11" cy="21" r="2.4" fill="#ff3d8b"/><circle cx="21" cy="21" r="2.4" fill="#ff3d8b"/>`),
+};
+
+export const sprite = name => ICONS[name] || ICONS.egg;
+
+// Fill every <i data-px="name"></i> on the page.
+export function paintSprites(root = document) {
+  for (const el of root.querySelectorAll('[data-px]')) if (!el.firstChild) el.innerHTML = sprite(el.dataset.px);
+}
