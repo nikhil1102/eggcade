@@ -21,6 +21,14 @@ Pick **Shuffle** for a different game every round. A match is first to 3 round w
 
 Eggcade is a folder of plain web files. There is no server to run and nothing to build. It only needs an **https** address, because phones refuse to share tilt, motion and the camera with anything else.
 
+### Fastest: one click
+
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/nikhil1102/eggcade)
+
+1. Click the button and sign in to Netlify (free).
+2. Click **Save & Deploy**. About a minute later your copy is live.
+3. In **Site configuration → Change site name**, pick something short like `smith-arcade`. Your address becomes `smith-arcade.netlify.app`, which is easy to type on a TV remote. Bookmark it on the TV and you never type it again.
+
 ### Option 1: GitHub Pages
 
 1. Click **Fork** at the top of this repository (you need a free GitHub account).
