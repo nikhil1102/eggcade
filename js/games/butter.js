@@ -1,4 +1,4 @@
-import { rr, seek, clock } from './pan.js';
+import { rr, seek, clock, dress } from './pan.js';
 
 const HW = 540, HH = 310, GOAL = 135, BR = 28, WIN = 2, TIME = 60;
 const TEAMS = [{ name: 'Red team', c: '#ff5a4e' }, { name: 'Blue team', c: '#3b8cff' }];
@@ -29,6 +29,7 @@ export default {
   setup(c, list) {
     const mix = [...list].sort(() => Math.random() - 0.5);
     mix.forEach((p, i) => { p.team = i % 2; p.keeper = p.bot && i >= 2 && i % 4 < 2; }); // a second bot on a team hangs back in goal
+    dress(mix);
     place(list);
     return { ball: { x: 0, y: 0, vx: 0, vy: 0, rot: 0 }, score: [0, 0], time: TIME, freeze: 0, done: null, stuck: 0 };
   },

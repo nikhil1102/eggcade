@@ -40,7 +40,7 @@ const cur = () => phase === 'lobby' ? pv : game;
 function preview(id) {
   pv = GAMES[id] || GAMES.rumble; pvT = 0;
   const list = [...players.values()];
-  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, crumbs: 0 });
+  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, tint: null, crumbs: 0 });
   G = pv.setup(api, list) || {};
 }
 const previewPick = () => preview(picked === 'shuffle' ? ORDER[0] : picked);
@@ -187,13 +187,14 @@ function sendYou(p) {
   sendState(p);
 }
 const GAME_LIST = [...ORDER.map(id => [id, GAMES[id].name]), ['shuffle', 'Shuffle']];
+const colorOf = p => (phase !== 'lobby' && p.tint) || COLORS[p.ci].c; // team games dress each side in its own colours
 function sendState(p) {
   if (p.bot) return;
   const gm = phase === 'lobby' ? null : game, extra = (gm && phase === 'play' && gm.status?.(api, p)) || {};
   net.send(p.pid, { t: 'st', phase, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
     count: players.size, canStart: canStart(), winners: lastWinners, place: rank().indexOf(p) + 1, round,
     game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', tip: gm?.tip,
-    big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
+    color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
 const broadcastState = () => players.forEach(sendState);
 const rank = () => [...players.values()].sort((a, b) => b.score - a.score);
@@ -238,7 +239,7 @@ function nextRound() {
   for (let i = 0; i < need; i++) addBot(true); // fill-in bots: gone after the round, can't win the match
   const list = [...players.values()].filter(p => p.connected || p.bot);
   for (const p of players.values()) { p.alive = false; p.fall = -1; p.spectator = !(p.connected || p.bot); }
-  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, crumbs: 0 });
+  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, tint: null, crumbs: 0 });
   G = game.setup(api, list) || {};
   el.lobby.classList.add('away');
   tick.last = null;
@@ -250,7 +251,7 @@ function endRound(winners) {
   const champs = [...players.values()].filter(p => p.score >= target);
   const label = game.winLabel?.(api) || names(winners.map(p => p.name));
   lastWinners = (champs.length ? champs : winners).map(p => p.name);
-  sfx.win();
+  if (champs.length) sfx.champion(); else sfx.win();
   setPhase(champs.length ? 'matchEnd' : 'roundEnd');
   if (champs.length) party();
   if (champs.length) banner(`${names(champs.map(p => p.name))} win${champs.length > 1 ? '' : 's'}!`, 'Top of the board. Rematch?', true);
@@ -426,7 +427,7 @@ function draw(t) {
   const list = [...players.values()].filter(p => p.alive || p.fall >= 0).sort((a, b) => a.y - b.y);
   const leader = phase !== 'lobby' ? rank()[0] : null;
   for (const p of list) {
-    const c = COLORS[p.ci].c;
+    const c = colorOf(p);
     let r = R, alpha = 1, mood = 'calm';
     if (p.fall >= 0) { r = R * Math.max(0.2, 1 - p.fall * 0.7); alpha = Math.max(0, 1 - p.fall * 1.1); mood = 'out'; }
     else if (phase === 'matchEnd' || phase === 'roundEnd') mood = lastWinners.includes(p.name) ? 'win' : 'calm';
@@ -484,7 +485,7 @@ function renderLobby() {
 }
 function renderScore() {
   el.score.hidden = phase === 'lobby';
-  el.score.innerHTML = [...players.values()].filter(p => !p.temp && (!p.spectator || p.score)).map(p => `<div class="chip ${p.alive && p.fall < 0 ? '' : 'out'}" style="--c:${COLORS[p.ci].c}"><i></i>${esc(p.name)}<span class="pips">${Array.from({ length: target }, (_, i) => `<b class="${i < p.score ? 'on' : ''}"></b>`).join('')}</span></div>`).join('');
+  el.score.innerHTML = [...players.values()].filter(p => !p.temp && (!p.spectator || p.score)).map(p => `<div class="chip ${p.alive && p.fall < 0 ? '' : 'out'}" style="--c:${colorOf(p)}"><i></i>${esc(p.name)}<span class="pips">${Array.from({ length: target }, (_, i) => `<b class="${i < p.score ? 'on' : ''}"></b>`).join('')}</span></div>`).join('');
 }
 function renderHud() {
   const h = phase === 'play' ? game.hud?.(api) : null;

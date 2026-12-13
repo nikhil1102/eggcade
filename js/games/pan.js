@@ -52,3 +52,7 @@ export function drawPan(g, t, panR = R0, hot = false) {
   g.fillStyle = 'rgba(255,220,150,.07)'; g.beginPath(); g.ellipse(-120, -140, 200, 120, -0.5, 0, 7); g.fill();
   g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, R0 + 2, 0, 7); g.stroke();
 }
+
+// Team games: red side wears warm colours, blue side wears cool ones, so nobody has to read a label to know who is with whom.
+export const TEAM_TINTS = [['#ff5a4e', '#ff9f1c', '#ff6fb5', '#c9362b'], ['#3b8cff', '#33e1ff', '#8b7bff', '#2fc6a8']];
+export function dress(list) { const n = [0, 0]; for (const p of list) if (p.team === 0 || p.team === 1) p.tint = TEAM_TINTS[p.team][n[p.team]++ % 4]; }

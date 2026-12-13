@@ -1,5 +1,5 @@
 // All sounds are synthesised: no files to download, nothing to fail loading.
-let ac = null, master = null, sizzleGain = null, muted = false;
+let ac = null, master = null, bus = null, sizzleGain = null, muted = false;
 try { muted = localStorage.getItem('yolk-muted') === '1'; } catch {}
 
 export function unlockAudio() {
@@ -7,7 +7,14 @@ export function unlockAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ac = new AC();
-  master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
+  master = ac.createGain(); master.gain.value = muted ? 0 : 0.5;
+  const squash = ac.createDynamicsCompressor(); master.connect(squash).connect(ac.destination); // keeps loud moments from clipping
+  // every effect goes through a little room echo, so nothing sounds like a bare computer beep
+  bus = ac.createGain(); bus.connect(master);
+  const n = Math.floor(ac.sampleRate * 1.1), room = ac.createBuffer(2, n, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const r = room.getChannelData(ch); for (let i = 0; i < n; i++) r[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
+  const echo = ac.createConvolver(), wet = ac.createGain(); echo.buffer = room; wet.gain.value = 0.2;
+  bus.connect(echo).connect(wet).connect(master);
   // soft looping sizzle under the pan
   const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.02 ? 1 : 0.25);
@@ -28,16 +35,25 @@ function tone(f0, f1, dur, type = 'sine', vol = 0.3, delay = 0) {
   const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
 }
-function noise(dur, freq, q, vol = 0.3, type = 'bandpass') {
+function noise(dur, freq, q, vol = 0.3, type = 'bandpass', delay = 0) {
   if (!ac || muted) return;
-  const t = ac.currentTime, n = Math.ceil(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  const t = ac.currentTime + delay, n = Math.ceil(ac.sampleRate * dur), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
   const s = ac.createBufferSource(); s.buffer = b;
   const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = ac.createGain(); g.gain.value = vol;
-  s.connect(f).connect(g).connect(master); s.start(t);
+  s.connect(f).connect(g).connect(bus); s.start(t);
+}
+// a bell-like note: the pitch plus two quieter overtones
+function chime(f, vol = 0.16, delay = 0, dur = 0.5) { tone(f, f, dur, 'sine', vol, delay); tone(f * 2, f * 2, dur * 0.6, 'sine', vol * 0.3, delay); tone(f * 3, f * 3, dur * 0.3, 'sine', vol * 0.1, delay); }
+// a crowd clapping: lots of tiny claps that swell and die away
+function claps(dur, vol, delay = 0) {
+  for (let i = 0, n = Math.round(dur * 26); i < n; i++) {
+    const u = Math.random(), env = Math.min(1, u * 6) * (1 - u) ** 0.7;
+    noise(0.035, 900 + Math.random() * 1100, 1.4, vol * env * (0.5 + Math.random() * 0.5), 'bandpass', delay + u * dur);
+  }
 }
 
 export const sfx = {
@@ -45,13 +61,16 @@ export const sfx = {
   dash: () => noise(0.16, 700, 0.8, 0.09),
   crack: () => { noise(0.14, 1500, 1.2, 0.2); tone(380, 140, 0.18, 'triangle', 0.14); },
   fall: () => tone(520, 160, 0.32, 'sine', 0.14),
-  beep: (hi) => tone(hi ? 784 : 523, hi ? 784 : 523, hi ? 0.3 : 0.1, 'sine', hi ? 0.2 : 0.14),
-  pop: (power = 0.6, n = 0) => { const f = 330 + power * 260 + Math.min(n, 20) * 14; tone(f, f * 0.55, 0.1, 'triangle', 0.22 + power * 0.2); noise(0.04, 2200, 1.5, 0.12 + power * 0.15); },
-  bounce: () => tone(210, 130, 0.07, 'sine', 0.2),
-  splat: () => { noise(0.28, 420, 0.8, 0.55, 'lowpass'); tone(170, 55, 0.22, 'sine', 0.25); },
+  beep: (hi) => { if (hi) { chime(784, 0.16, 0, 0.6); chime(1175, 0.12, 0, 0.6); } else chime(523, 0.14, 0, 0.18); },
+  // racket on ball: a woody knock with a low thump under it, pitched up as the rally grows
+  pop: (power = 0.6, n = 0) => { const f = 300 + power * 220 + Math.min(n, 20) * 12; tone(f, f * 0.5, 0.09, 'triangle', 0.2 + power * 0.18); tone(150, 70, 0.09, 'sine', 0.15 + power * 0.2); noise(0.03, 1900, 1.2, 0.1 + power * 0.14); },
+  bounce: () => { tone(240, 120, 0.09, 'sine', 0.28); noise(0.02, 600, 1, 0.08); },
+  splat: () => { noise(0.28, 420, 0.8, 0.5, 'lowpass'); tone(170, 55, 0.22, 'sine', 0.22); },
   whoosh: () => noise(0.16, 1700, 0.7, 0.14),
-  cheer: () => { noise(0.9, 1300, 0.5, 0.22); [660, 880, 990].forEach((f, i) => tone(f, f * 1.1, 0.18, 'triangle', 0.1, 0.1 + i * 0.09)); },
+  point: () => { chime(880, 0.12, 0.12, 0.35); chime(1175, 0.12, 0.24, 0.5); },
+  cheer: () => claps(1.5, 0.2, 0.1),
   pick: () => tone(700, 1050, 0.06, 'sine', 0.07),
-  join: () => { tone(520, 520, 0.08, 'triangle', 0.2); tone(780, 780, 0.12, 'triangle', 0.2, 0.08); },
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.25, 'triangle', 0.22, i * 0.11)),
+  join: () => { chime(587, 0.13, 0, 0.2); chime(880, 0.13, 0.09, 0.35); },
+  win: () => { [523, 659, 784].forEach((f, i) => chime(f, 0.15, i * 0.1, 0.25)); [523, 659, 784, 1047].forEach(f => chime(f, 0.1, 0.32, 0.9)); claps(1.2, 0.12, 0.3); },
+  champion: () => { [523, 523, 659, 784].forEach((f, i) => chime(f, 0.15, i * 0.12, 0.22)); [659, 784, 1047, 1319].forEach(f => chime(f, 0.1, 0.5, 1.4)); claps(3, 0.22, 0.4); },
 };

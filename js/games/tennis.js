@@ -1,8 +1,8 @@
-import { rr } from './pan.js';
+import { rr, dress } from './pan.js';
 
 // Tomato Tennis. Two teams rally a cherry tomato over the net. Eggs run to the ball by themselves;
 // the player's only job is to swing at the right moment. Each side hits in rotation, so 2 to 8 can play.
-const HW = 540, HH = 290, WIN = 5, RUN = 430, WINDOW = 0.3, BOUNCE = 0.66, R = 34;
+const HW = 540, HH = 290, WIN = 5, RUN = 430, WINDOW = 0.34, BOUNCE = 0.66, R = 34;
 const TEAMS = [{ name: 'Red team', c: '#ff5a4e' }, { name: 'Blue team', c: '#3b8cff' }];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2; // roughly a bell curve, spread 1
@@ -31,16 +31,16 @@ function startServe(c) {
   G.phase = 'serve'; G.t = 0; G.rally = 0; G.ball = null;
   G.hitter = nextUp(G, G.serveTeam);
   G.botAt = 0.9 + Math.random() * 0.8;
+  c.send(G.hitter, { t: 'buzz', p: [20, 40, 20] });
   c.sync();
 }
 
-// q is how well the swing was timed (1 = perfect). It decides where the ball goes; power decides how fast.
-function launch(c, p, q, power, serve) {
+// q is how well the swing was timed (1 = perfect). Timing alone decides whether the ball goes in; power decides how fast.
+function launch(c, p, q, power, serve, early) {
   const G = c.G, other = 1 - p.team, so = side(other), recv = nextUp(G, other), old = G.ball;
   let kind = 'in';
-  if (!serve && power > 0.5 + q * 0.9) kind = 'out';          // swinging hard with poor timing sails out
-  else if (!serve && q < 0.15 && power < 0.4) kind = 'net';   // a weak, mistimed poke dies in the net
-  let T = clamp((1.55 - 0.8 * power) * Math.pow(0.975, G.rally), 0.62, 1.6); // every hit of the rally is a little faster
+  if (!serve && q < 0.2) kind = power > 0.55 ? 'out' : 'net'; // only a badly timed swing goes wrong: hard ones fly out, soft ones find the net
+  let T = clamp((1.9 - 0.7 * power) * Math.pow(0.975, G.rally), 0.75, 1.9); // every hit of the rally is a little faster
   const from = old ? { x: old.to.x, y: old.to.y } : { x: p.x - side(p.team) * 30, y: p.y };
   let to, stretch = 0;
   if (kind === 'in') {
@@ -53,22 +53,24 @@ function launch(c, p, q, power, serve) {
       : { x: so * (240 + Math.random() * 220), y: (Math.random() < 0.5 ? -1 : 1) * (HH + 75) };
   } else { to = { x: side(p.team) * 12, y: from.y * 0.5 }; T *= 0.5; }
   const fire = kind === 'in' && !serve && q > 0.85 && power > 0.78;
-  G.ball = { from, to, T, t: 0, kind, power, recv, by: p, fire, bounced: false, trail: [] };
+  G.ball = { from, to, T, t: 0, kind, power, recv, by: p, fire, bounced: false, trail: [], why: early ? 'swung too early' : 'swung too late' };
   G.window = WINDOW * (1 - 0.4 * stretch); G.stretch = stretch;
   G.phase = 'fly'; G.rally++; G.hitter = kind === 'in' ? recv : null;
-  if (recv.bot) { G.botAt = T + gauss() * (0.07 + 0.12 * stretch + 0.012 * G.rally); G.botPow = 0.45 + Math.random() * 0.45; }
+  if (recv.bot) { G.botAt = T + gauss() * (0.12 + 0.12 * stretch + 0.02 * G.rally); G.botPow = 0.45 + Math.random() * 0.45; }
   p.swingT = 0.28;
+  if (kind === 'in') c.send(recv, { t: 'buzz', p: 20 }); // a nudge in the hand: this one is yours
   c.sfx.pop(power, G.rally);
   if (fire) { G.slow = 0.1; c.shake(12); c.sfx.dash(); }
   c.sync();
 }
 
-function point(c, team, text, x, y) {
+function point(c, team, text, x, y, why) {
   const G = c.G;
   G.score[team]++;
   G.phase = 'dead'; G.t = 0; G.ball = null; G.hitter = null;
-  G.call = { text, c: TEAMS[team].c, t: 0 };
+  G.call = { text, why, c: TEAMS[team].c, t: 0 };
   if (x != null) { G.splats.push({ x, y, r: 26 + Math.random() * 14, seed: Math.random() * 6 }); if (G.splats.length > 14) G.splats.shift(); c.sfx.splat(); }
+  c.sfx.point();
   if (G.rally >= 6) c.sfx.cheer();
   for (let i = 0; i < 18; i++) c.puff(x ?? 0, y ?? 0, i % 2 ? '#e8281c' : TEAMS[team].c, 320);
   G.serveTeam = 1 - G.serveTeam;
@@ -83,7 +85,7 @@ function swing(c, p, power, motion) {
   const raw = b.t - (motion ? 0.06 : 0) - b.T;            // negative = early. A motion swing is felt a moment after it starts.
   const d = p.bot ? raw : raw - 0.7 * (p.tOff || 0);      // each player's steady lag (TV delay, Wi-Fi) is learned and taken out
   if (d < -G.window) { // far too early: a whiff, and a short wait before the next try, so flailing doesn't pay
-    p.lock = 0.7; c.sfx.whoosh(); say(G, p.x, p.y - 70, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
+    p.lock = 0.7; b.whiff = true; c.sfx.whoosh(); say(G, p.x, p.y - 70, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
     return;
   }
   if (d > G.window) return; // too late; the miss is called when the ball has gone past
@@ -92,7 +94,7 @@ function swing(c, p, power, motion) {
   const word = q > 0.8 ? 'PERFECT!' : q > 0.45 ? 'Good' : d < 0 ? 'Early' : 'Late';
   say(G, b.to.x, b.to.y - 80, word, q > 0.8 ? '#ffc21a' : '#fff6e6', q > 0.8 ? 32 : 22);
   tell(c, p, word, q > 0.8 ? [30, 30, 60] : 25);
-  launch(c, p, q, power, false);
+  launch(c, p, q, power, false, d < 0);
 }
 
 function drawPan(g, x, y, ang, rim) { // every egg carries a little frying pan as a racket
@@ -114,13 +116,14 @@ function drawTomato(g, x, y, r, spin) {
 
 export default {
   id: 'tennis', name: 'Tomato Tennis', controls: 'swing', physics: false, eggR: R,
-  blurb: 'Two teams, one tomato. Your egg runs to the ball by itself: swing your phone when the ring closes. First team to 5 points.',
-  tip: 'Swing your phone to hit · or tap',
+  blurb: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 5 points.',
+  tip: 'Swing when it says SWING! · or tap',
   view: { w: HW + 110, h: HH + 90 },
   fill: n => n % 2, // a bot evens out the teams
   setup(c, list) {
     const mix = [...list].sort(() => Math.random() - 0.5), teams = [[], []];
     mix.forEach((p, i) => { p.team = i % 2; teams[p.team].push(p); });
+    dress(mix);
     for (const t of [0, 1]) teams[t].forEach((p, j) => {
       const m = teams[t].length;
       p.hx = side(t) * (330 + (j % 2) * 90); p.hy = (j - (m - 1) / 2) * Math.min(170, (HH * 2 - 120) / m);
@@ -162,8 +165,8 @@ export default {
       if (!b.bounced && b.kind !== 'net' && pos.u >= BOUNCE) { b.bounced = true; c.sfx.bounce(); for (let i = 0; i < 4; i++) c.puff(pos.x, pos.y, '#fff6e6', 60); }
       if (b.kind === 'in') {
         if (b.recv.bot && G.botAt != null && b.t >= G.botAt) { G.botAt = null; swing(c, b.recv, G.botPow, false); }
-        else if (b.t > b.T + G.window + 0.12) { tell(c, b.recv, 'Missed!', [80, 40, 80]); point(c, b.by.team, G.stretch > 0.6 ? 'Winner!' : 'Missed!', pos.x, pos.y); }
-      } else if (pos.u >= 1) point(c, 1 - b.by.team, b.kind === 'out' ? 'OUT!' : 'NET!', b.to.x, b.to.y);
+        else if (b.t > b.T + G.window + 0.12) { tell(c, b.recv, 'Missed!', [80, 40, 80]); point(c, b.by.team, G.stretch > 0.6 ? 'Winner!' : 'Missed!', pos.x, pos.y, G.stretch > 0.6 ? `Too fast for ${b.recv.name}` : `${b.recv.name} ${b.whiff ? 'swung too early' : 'swung too late'}`); }
+      } else if (pos.u >= 1) point(c, 1 - b.by.team, b.kind === 'out' ? 'OUT!' : 'NET!', b.to.x, b.to.y, `${b.by.name} ${b.why}`);
     } else { // a point was just scored
       G.t += dt;
       if (G.t > 1.5) { const w = G.score[0] >= WIN ? 0 : G.score[1] >= WIN ? 1 : null; if (w != null) G.done = w; else startServe(c); }
@@ -183,7 +186,7 @@ export default {
     if (G.phase === 'serve' && G.hitter === p) return { status, big: 'Swing to serve!', hot: true };
     if (G.phase === 'fly' && G.hitter === p) return { status, big: 'YOUR BALL!', hot: true };
     if (G.phase === 'dead' && G.call) return { status, big: G.call.text };
-    return { status, big: G.teams[p.team]?.length > 1 ? 'Get ready, you\'re up soon' : 'Get ready…' };
+    return { status, big: G.hitter ? `${G.hitter.name}'s ball` : 'Get ready…' };
   },
   draw(c, g, t) {
     const G = c.G, b = G.ball;
@@ -207,12 +210,18 @@ export default {
     g.strokeStyle = '#fff6e6'; g.lineWidth = 8; g.beginPath(); g.moveTo(0, -HH - 18); g.lineTo(0, HH + 18); g.stroke();
     g.strokeStyle = 'rgba(40,25,10,.35)'; g.lineWidth = 2; g.beginPath(); for (let y = -HH; y <= HH; y += 22) { g.moveTo(-4, y); g.lineTo(4, y); } g.stroke();
     g.fillStyle = '#26201d'; for (const s of [-1, 1]) { g.beginPath(); g.arc(0, s * (HH + 20), 12, 0, 7); g.fill(); }
-    // the timing ring: swing as it closes onto your egg
+    // a pool of light on the floor under whoever has to hit next
+    if (G.hitter && G.phase !== 'dead') {
+      const p = G.hitter, lamp = g.createRadialGradient(p.x, p.y + 10, 10, p.x, p.y + 10, 150);
+      lamp.addColorStop(0, 'rgba(255,236,150,.5)'); lamp.addColorStop(1, 'rgba(255,236,150,0)');
+      g.fillStyle = lamp; g.beginPath(); g.arc(p.x, p.y + 10, 150, 0, 7); g.fill();
+    }
+    // the timing ring: it shrinks onto the target, and the target lights up while a swing will count
     if (G.phase === 'fly' && b.kind === 'in') {
-      const left = b.T - b.t, col = TEAMS[b.recv.team].c, hot = Math.abs(left) < G.window * 0.25;
-      g.strokeStyle = col; g.globalAlpha = 0.35; g.lineWidth = 6; g.beginPath(); g.arc(b.to.x, b.to.y, 48, 0, 7); g.stroke();
-      g.globalAlpha = 0.95; g.strokeStyle = hot ? '#ffc21a' : col; g.lineWidth = hot ? 10 : 7;
-      g.beginPath(); g.arc(b.to.x, b.to.y, 48 + Math.max(0, left) * 170, 0, 7); g.stroke(); g.globalAlpha = 1;
+      const left = b.T - b.t, col = TEAMS[b.recv.team].c, now = Math.abs(left) <= G.window;
+      g.fillStyle = now ? 'rgba(255,194,26,.4)' : 'rgba(255,246,230,.12)'; g.beginPath(); g.arc(b.to.x, b.to.y, 52, 0, 7); g.fill();
+      g.strokeStyle = now ? '#ffc21a' : '#fff6e6'; g.lineWidth = now ? 10 : 6; g.stroke();
+      if (left > 0) { g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(b.to.x, b.to.y, 52 + left * 190, 0, 7); g.stroke(); }
     }
     for (const p of c.eggs()) { // team ring under each egg
       g.strokeStyle = TEAMS[p.team]?.c || '#fff'; g.lineWidth = 6; g.globalAlpha = 0.8;
@@ -226,10 +235,11 @@ export default {
       const dir = -side(p.team), k = p.swingT > 0 ? 1 - p.swingT / 0.28 : 1; // pan sits on the net side and whips round on a swing
       drawPan(g, p.x + dir * (R + 8), p.y - 2, dir * (p.swingT > 0 ? -1.9 + k * 3.1 : 0.5), TEAMS[p.team]?.c || '#fff');
     }
-    if (G.hitter && G.phase !== 'dead') { // whose ball it is
-      const p = G.hitter, y = p.y - R - 74 + Math.sin(t / 110) * 6;
-      g.fillStyle = '#ffc21a'; g.strokeStyle = '#17120f'; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(p.x - 15, y - 20); g.lineTo(p.x + 15, y - 20); g.lineTo(p.x, y); g.closePath(); g.fill(); g.stroke();
+    if (G.hitter && G.phase !== 'dead') { // one word over the hitter's head says what to do right now
+      const p = G.hitter, go = G.phase === 'serve' ? G.t > 0.35 : b && Math.abs(b.T - b.t) <= G.window;
+      const word = G.phase === 'serve' ? 'SERVE!' : go ? 'SWING!' : 'Wait…', y = p.y - R - 66 - (go ? Math.abs(Math.sin(t / 90)) * 10 : 0);
+      g.textAlign = 'center'; g.font = `800 ${go ? 44 : 24}px Unbounded, system-ui`; g.lineWidth = go ? 9 : 6; g.strokeStyle = '#17120f';
+      g.strokeText(word, p.x, y); g.fillStyle = go ? '#ffc21a' : '#fff6e6'; g.fillText(word, p.x, y);
     }
     if (G.phase === 'serve' && G.hitter) { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 16), p.y - 44 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
     if (b) {
@@ -252,6 +262,7 @@ export default {
       const s = Math.min(1, G.call.t * 6);
       g.font = `800 ${Math.round(92 * (0.6 + 0.4 * s))}px Unbounded, system-ui`;
       g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(G.call.text, 0, 30); g.fillStyle = G.call.c; g.fillText(G.call.text, 0, 30);
+      if (G.call.why) { g.font = '700 34px "Chakra Petch", system-ui'; g.lineWidth = 8; g.strokeText(G.call.why, 0, 88); g.fillStyle = '#fff6e6'; g.fillText(G.call.why, 0, 88); }
     }
   },
 };

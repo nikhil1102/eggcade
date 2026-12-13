@@ -78,7 +78,7 @@ function onMsg(m) {
       document.documentElement.style.setProperty('--c', m.color);
       $('meta[name=theme-color]').content = m.color;
       break;
-    case 'st': st = m; render(); break;
+    case 'st': st = m; if (m.color && me && m.color !== me.color) { me.color = m.color; document.documentElement.style.setProperty('--c', m.color); $('meta[name=theme-color]').content = m.color; } render(); break;
     case 'hit': buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'out': buzz([120, 60, 200]); break;
     case 'fx': if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;

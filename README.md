@@ -10,7 +10,7 @@ Party games for one room. Your TV is the arcade machine, and every phone is a co
 | Game | How it plays | Phone |
 |---|---|---|
 | Pan Rumble | Bump the other eggs off the hot pan. Last egg standing wins. | Tilt to roll, tap to dash |
-| Tomato Tennis | Two teams rally a tomato over the net. Your egg runs to the ball; you swing when the ring closes. First team to 5 points. | Swing the phone, or tap |
+| Tomato Tennis | Two teams rally a tomato over the net. Your egg runs to the ball; you swing when it says SWING!. First team to 5 points. | Swing the phone, or tap |
 | Butter Ball | Two teams knock the butter into the other goal. First team to 2 goals takes the round. | Tilt to roll, tap to dash |
 | Hot Pepper | Bump someone to pass the burning pepper. Holding it when it pops puts you out. | Tilt to roll, tap to dash |
 | Crumb Grab | Grab the most crumbs in 45 seconds. Bump the others to make them spill. | Tilt to roll, tap to dash |
