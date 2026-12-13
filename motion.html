@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eggcade — motion check</title>
+<style>
+body { margin:0; padding:24px 20px; background:#15112b; color:#f3ecd8; font:600 17px/1.5 system-ui, sans-serif }
+h1 { font-size:26px; margin:0 0 6px; color:#ffc21a }
+button { font:800 20px system-ui; width:100%; min-height:64px; border:0; border-radius:0; background:#ffc21a; color:#15112b; margin:16px 0 }
+#bar { height:28px; border-radius:99px; background:#251e52; overflow:hidden; margin:12px 0 }
+#bar i { display:block; height:100%; width:0; background:#ffc21a }
+dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0; font-size:16px }
+dt { opacity:.7 } dd { margin:0; font-weight:800; word-break:break-word }
+#verdict { font-size:20px; padding:12px 14px; border-radius:14px; background:#251e52; margin-top:16px }
+</style>
+</head>
+<body>
+<h1>Motion check</h1>
+<p>Tap the button, tap Allow if the phone asks, then shake the phone.</p>
+<button id="go">Test motion</button>
+<div id="bar"><i></i></div>
+<dl>
+  <dt>Permission</dt><dd id="perm">not asked yet</dd>
+  <dt>Secure link</dt><dd id="sec"></dd>
+  <dt>Tilt events</dt><dd id="ori">0</dd>
+  <dt>Shake events</dt><dd id="mot">0</dd>
+  <dt>Shake strength</dt><dd id="mag">0</dd>
+  <dt>Strongest so far</dt><dd id="peak">0</dd>
+  <dt>Phone reports</dt><dd id="kinds">-</dd>
+  <dt>Browser</dt><dd id="ua"></dd>
+</dl>
+<p id="verdict">Waiting for you to tap the button.</p>
+<script>
+const $ = id => document.getElementById(id);
+let ori = 0, mot = 0, level = 0, peak = 0, kinds = new Set(), asked = false;
+$('sec').textContent = window.isSecureContext ? 'yes' : 'NO — motion cannot work on this link';
+$('ua').textContent = navigator.userAgent.replace(/^Mozilla\/5\.0 /, '');
+function listen() {
+  addEventListener('deviceorientation', e => { if (e.beta != null) ori++; });
+  addEventListener('devicemotion', e => {
+    const a = e.acceleration, ag = e.accelerationIncludingGravity, rr = e.rotationRate;
+    const lin = a && a.x != null ? Math.hypot(a.x || 0, a.y || 0, a.z || 0) : null;
+    const grav = ag && ag.x != null ? Math.abs(Math.hypot(ag.x || 0, ag.y || 0, ag.z || 0) - 9.81) : null;
+    const rot = rr && rr.alpha != null ? Math.hypot(rr.alpha || 0, rr.beta || 0, rr.gamma || 0) / 20 : null;
+    if (lin != null) kinds.add('acceleration'); if (grav != null) kinds.add('gravity'); if (rot != null) kinds.add('rotation');
+    if (lin == null && grav == null && rot == null) return;
+    const mag = Math.max(lin || 0, grav || 0, rot || 0);
+    mot++; peak = Math.max(peak, mag); level += (Math.min(1, mag / 22) - level) * 0.25;
+    $('mag').textContent = mag.toFixed(1);
+  });
+}
+$('go').onclick = async () => {
+  asked = true;
+  const asks = [];
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') asks.push(DeviceOrientationEvent.requestPermission());
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') asks.push(DeviceMotionEvent.requestPermission());
+  if (!asks.length) $('perm').textContent = 'not needed on this phone';
+  else { const got = await Promise.allSettled(asks); $('perm').textContent = got.map(r => r.value || ('error: ' + (r.reason && r.reason.name || r.reason))).join(' / '); }
+  listen();
+};
+setInterval(() => {
+  $('ori').textContent = ori; $('mot').textContent = mot; $('peak').textContent = peak.toFixed(1); $('kinds').textContent = [...kinds].join(', ') || '-';
+  document.querySelector('#bar i').style.width = Math.round(level * 100) + '%';
+  if (!asked) return;
+  const p = $('perm').textContent;
+  $('verdict').textContent = /denied/.test(p) ? 'The phone is refusing motion for this site. Fully quit the browser (swipe it away), reopen this page and tap Allow.'
+    : /error/.test(p) ? 'The browser blocked the request. Open this page in Safari itself, not inside another app.'
+    : mot === 0 ? 'Allowed, but no shake data is arriving yet. Wait a few seconds; if this stays at 0, tell Claude.'
+    : peak < 8 ? 'Shake data is arriving. Now shake the phone hard.'
+    : 'Shaking works on this phone. The bar should fill when you shake.';
+}, 300);
+</script>
+</body>
+</html>

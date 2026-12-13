@@ -1,0 +1,391 @@
+import { joinHost, cleanCode, uid, keepAwake } from './net.js';
+import { drawEgg } from './shared.js';
+import { paintSprites } from './pixels.js';
+paintSprites();
+
+const $ = s => document.querySelector(s);
+const qs = new URLSearchParams(location.search);
+const store = { get: (k, s = localStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = localStorage) => { try { s.setItem(k, v); } catch {} } };
+
+/* ---------- identity: same tab keeps the same egg across refreshes ---------- */
+let pid = store.get('yolk-pid', sessionStorage);
+if (!pid) { pid = uid(); store.set('yolk-pid', pid, sessionStorage); }
+
+const ui = { name: $('#name'), room: $('#room'), joinErr: $('#joinErr'), permErr: $('#permErr'), me: $('#me'), status: $('#status'),
+  big: $('#big'), ring: $('#ring circle'), pad: $('#pad'), wait: $('#wait'), waitText: $('#waitText'), ready: $('#readyBtn'),
+  start: $('#startBtn'), mode: $('#modeBtn'), lobbyBar: $('#lobbyBar'), endBar: $('#endBar'), stick: $('#stick'), knob: $('#knob'), av: $('#avatar'),
+  meter: $('#meter i'), motion: $('#motionBtn'), boss: $('#bossBar'), gameSel: $('#gameSel'), addBot: $('#addBotBtn') };
+ui.name.value = store.get('yolk-name') || '';
+ui.room.value = cleanCode(qs.get('room') || store.get('yolk-room', sessionStorage) || '');
+
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+/* ---------- state ---------- */
+let net = null, everOpen = false, lastMsg = 0, me = { name: '', color: '#ffc21a' }, st = { phase: 'lobby' };
+let mode = store.get('yolk-mode') || 'tilt'; // tilt | stick
+let tilt = { b: null, g: null, b0: null, g0: null, ok: false };
+let stickV = { x: 0, y: 0 }, cdUntil = 0, mood = 'calm', moodUntil = 0;
+let motionLevel = 0, tapLevel = 0, motionOk = false; // shake games: how hard the phone is being shaken, or how fast it is being tapped
+
+/* ---------- join ---------- */
+ui.room.addEventListener('input', () => { ui.room.value = cleanCode(ui.room.value); });
+$('#joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = cleanCode(ui.room.value);
+  if (code.length !== 4) return joinError('The room code is 4 letters — check the big screen.');
+  store.set('yolk-name', ui.name.value.trim());
+  store.set('yolk-room', code, sessionStorage);
+  ui.joinErr.hidden = true;
+  keepAwake();
+  connect(code);
+  // iOS needs the permission request inside this very tap, so ask now if tilt is the plan.
+  if (mode === 'tilt' && needsPermission()) show('perm'); else startControls();
+});
+function joinError(t) { ui.joinErr.textContent = t; ui.joinErr.hidden = false; show('join'); }
+
+function connect(code) {
+  net?.destroy();
+  everOpen = false;
+  setWait('Finding the screen…');
+  net = joinHost(code, pid, { name: ui.name.value.trim(), color: null });
+  net.on('open', () => { everOpen = true; lastMsg = performance.now(); setWait(null); });
+  net.on('msg', onMsg);
+  net.on('close', () => setWait('Lost the screen. Reconnecting…'));
+  net.on('error', kind => {
+    if (kind === 'no-room' && !everOpen) { net.destroy(); net = null; setWait(null); joinError(`No game found with code ${code}. Is the big screen open?`); }
+    else if (kind === 'network') setWait('No internet on this phone. Check Wi-Fi…');
+  });
+}
+
+/* watchdog: the host sends a heartbeat every second */
+setInterval(() => {
+  if (!net) return;
+  const quiet = performance.now() - lastMsg;
+  if (everOpen && quiet > 4000) { setWait('Waiting for the screen… (is it asleep?)'); if (quiet % 3000 < 1000) net.redial(); }
+  else if (!everOpen && ui.wait.hidden === false && quiet > 9000) { lastMsg = performance.now(); net.redial(); }
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && net && performance.now() - lastMsg > 2500) net.redial(); });
+
+function setWait(text) { ui.wait.hidden = !text; if (text) ui.waitText.textContent = text; }
+$('#leaveBtn').onclick = () => { net?.send({ t: 'bye' }); net?.destroy(); net = null; setWait(null); show('join'); };
+
+function onMsg(m) {
+  lastMsg = performance.now();
+  if (!ui.wait.hidden && everOpen) setWait(null);
+  switch (m.t) {
+    case 'you':
+      me = m; ui.me.textContent = m.name;
+      document.documentElement.style.setProperty('--c', m.color);
+      $('meta[name=theme-color]').content = m.color;
+      break;
+    case 'st': st = m; render(); break;
+    case 'hit': buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'out': buzz([120, 60, 200]); break;
+    case 'fx': if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'buzz': buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'full': net?.destroy(); net = null; setWait(null); joinError('This game is full (8 eggs). Wait for the next one!'); break;
+  }
+}
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+
+const joinNames = l => l.length < 2 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} & ${l[l.length - 1]}`;
+const shaking = () => st.controls === 'shake' && st.phase === 'play' && st.alive;
+
+function render() {
+  const s = st, live = s.phase === 'play' || s.phase === 'countdown';
+  const w = s.winners || [], won = w.includes(me.name), who = joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
+  ui.lobbyBar.hidden = s.phase !== 'lobby';
+  ui.endBar.hidden = s.phase !== 'matchEnd';
+  ui.ready.classList.toggle('on', !!s.ready);
+  ui.ready.textContent = s.ready ? 'Ready ✓' : "I'm ready";
+  ui.start.hidden = !s.canStart;
+  ui.boss.hidden = !s.boss;
+  if (s.boss && s.games) { // the first player in picks the game
+    if (ui.gameSel.options.length !== s.games.length) { ui.gameSel.textContent = ''; for (const [id, n] of s.games) ui.gameSel.add(new Option(n, id)); }
+    if (document.activeElement !== ui.gameSel) ui.gameSel.value = s.picked;
+    ui.addBot.disabled = !s.canBot;
+  }
+  ui.pad.classList.toggle('dead', live && !s.alive);
+  ui.pad.classList.toggle('shake', s.controls === 'shake' && live);
+  ui.pad.classList.toggle('swing', s.controls === 'swing' && live);
+  ui.pad.classList.toggle('taps', s.controls === 'swing' && live && !motionOk); // no motion on this phone: two tap zones instead
+  ui.pad.classList.toggle('hot', !!s.hot && s.phase === 'play');
+  ui.stick.hidden = mode !== 'stick' || s.controls !== 'roll';
+  ui.motion.hidden = !(needsPermission() && !motionOk); // iPhone that hasn't allowed motion yet
+  let status = '', big = 'Tap to dash';
+  if (s.phase === 'lobby') { status = `${s.count} egg${s.count === 1 ? '' : 's'} · ${s.game || ''}`; big = s.count < 2 ? 'Tilt to practise' : 'Tilt & tap to practise'; }
+  else if (s.phase === 'countdown') { status = s.game || `Round ${s.round}`; big = s.tip || 'Get ready…'; }
+  else if (s.phase === 'play') {
+    status = s.status || `${s.score}/${s.target} wins`;
+    big = s.spectator ? 'You\'re in next round' : shaking() ? (motionOk ? 'SHAKE!' : 'TAP FAST!') : s.big || (s.alive ? 'Tap to dash' : 'Cracked! Cheer them on');
+  }
+  else if (s.phase === 'roundEnd') { status = `${s.score}/${s.target} wins`; big = won ? 'You won the round!' : who ? `${who} ${verb} the round` : 'Nobody takes it!'; }
+  else if (s.phase === 'matchEnd') { status = won ? 'Champion' : `#${s.place}`; big = won ? 'You win! 🏆' : `${who} ${verb}`; }
+  ui.status.textContent = status; if (performance.now() >= noteUntil) ui.big.textContent = big;
+  if (s.phase === 'countdown') calibrate(); // start every round from a comfortable neutral
+}
+
+/* ---------- controls ---------- */
+const needsPermission = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+
+// iPhones only hand over tilt and shake data after the player taps Allow. Both requests must start inside the tap itself.
+let askLog = '', motionAsk = ''; // '' not asked yet · granted · denied · blocked · insecure
+async function askMotion() {
+  if (!needsPermission()) return 'granted';
+  if (!window.isSecureContext) return (motionAsk = 'insecure');
+  const asks = [DeviceOrientationEvent.requestPermission()];
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') asks.push(DeviceMotionEvent.requestPermission());
+  const got = await Promise.allSettled(asks);
+  motionAsk = got.some(r => r.value === 'granted') ? 'granted' : got.some(r => r.value === 'denied') ? 'denied' : 'blocked';
+  askLog = got.map(r => r.value || String(r.reason?.name || r.reason)).join('/');
+  if (motionAsk === 'granted') listenMotion();
+  render();
+  return motionAsk;
+}
+const MOTION_HELP = { insecure: 'Motion needs a secure (https) link.', denied: 'This iPhone has motion switched off for this page. Close this tab, open the link again and tap Allow.', blocked: 'This browser blocked motion. Open the link in Safari.' };
+
+$('#tiltBtn').onclick = async () => {
+  const r = await askMotion();
+  if (r === 'granted') { mode = 'tilt'; store.set('yolk-mode', mode); startControls(); }
+  else { mode = 'stick'; startControls(); flashNote(MOTION_HELP[r] + ' Using the joystick for now.'); } // not saved, so next time asks again
+};
+$('#motionBtn').onclick = async e => {
+  e.stopPropagation();
+  const r = await askMotion();
+  flashNote(r === 'granted' ? 'Shaking is on!' : MOTION_HELP[r]);
+};
+$('#stickBtn').onclick = () => useStick();
+function useStick(msg) { mode = 'stick'; store.set('yolk-mode', mode); startControls(); if (msg) flashNote(msg); }
+let noteUntil = 0;
+function flashNote(t, ms = 4500) { ui.big.textContent = t; noteUntil = performance.now() + ms - 50; setTimeout(render, ms); }
+
+// Motion listeners. On iPhones, listeners added before the player taps Allow can stay silent for good,
+// so they are (re)attached every time permission is granted.
+const seen = { ori: 0, mot: 0, peak: 0 };
+function onOrient(e) {
+  if (e.beta == null) return;
+  seen.ori++;
+  tilt.b = e.beta; tilt.g = e.gamma; if (!tilt.ok) { tilt.ok = true; calibrate(); }
+}
+function onMotion(e) {
+  const a = e.acceleration, ag = e.accelerationIncludingGravity, rr = e.rotationRate;
+  // Three ways to notice a shake; phones differ in which of them they report, so take the strongest.
+  const lin = a && a.x != null ? Math.hypot(a.x || 0, a.y || 0, a.z || 0) : null;
+  const grav = ag && ag.x != null ? Math.abs(Math.hypot(ag.x || 0, ag.y || 0, ag.z || 0) - 9.81) : null;
+  const rot = rr && rr.alpha != null ? Math.hypot(rr.alpha || 0, rr.beta || 0, rr.gamma || 0) / 20 : null; // 440 deg/s counts as a firm shake
+  if (lin == null && grav == null && rot == null) return;
+  const mag = Math.max(lin || 0, grav || 0, rot || 0);
+  seen.mot++; seen.peak = Math.max(seen.peak * 0.995, mag);
+  if (!motionOk) { motionOk = true; render(); }
+  motionLevel += (Math.min(1, mag / 22) - motionLevel) * 0.25; // full speed at a firm shake, so no phone has an edge
+  if (st.controls === 'swing') detectSwing(mag);
+  else if (st.controls !== 'shake' && mode === 'tilt' && Math.max(lin || 0, grav || 0) > 16) dash(); // a sharp flick also dashes
+}
+// Swing games: a swing is a burst of movement. Wait for its peak so we know how hard it was, then send it once.
+const sw = { on: false, peak: 0, t0: 0, until: 0 };
+function detectSwing(mag) {
+  const now = performance.now();
+  if (st.phase !== 'play') return;
+  if (!sw.on) { if (mag > 13 && now > sw.until) { sw.on = true; sw.peak = mag; sw.t0 = now; } return; }
+  if (mag > sw.peak) sw.peak = mag;
+  if (mag < sw.peak * 0.85 || now - sw.t0 > 110) { sw.on = false; sendSwing(0.3 + Math.min(1, (sw.peak - 13) / 24) * 0.7, true); }
+}
+function sendSwing(power, motion) {
+  const now = performance.now();
+  if (!net || now < sw.until || st.phase !== 'play') return;
+  sw.until = now + 380; // one swing at a time
+  net.send({ t: 'swing', p: +power.toFixed(2), m: motion ? 1 : 0 });
+  mood = 'dash'; moodUntil = now + 300; buzz(12);
+}
+
+function listenMotion() {
+  removeEventListener('deviceorientation', onOrient); removeEventListener('devicemotion', onMotion);
+  addEventListener('deviceorientation', onOrient); addEventListener('devicemotion', onMotion);
+}
+
+let started = false;
+function startControls() {
+  show('pad');
+  applyMode();
+  if (started) return; started = true;
+  listenMotion();
+  // No sensor events after a moment (laptop, old Android, HTTP): fall back automatically.
+  setTimeout(() => { if (mode === 'tilt' && !tilt.ok) { mode = 'stick'; applyMode(); flashNote('No tilt signal yet — use the joystick on the left, or tap "Use tilt" to try again.'); } }, 2500);
+  setInterval(sendInput, 33);
+  requestAnimationFrame(loop);
+}
+function applyMode() {
+  ui.stick.hidden = mode !== 'stick';
+  ui.mode.textContent = mode === 'tilt' ? 'Use joystick' : 'Use tilt';
+  $('#calBtn').hidden = mode !== 'tilt';
+  render();
+}
+ui.mode.onclick = () => {
+  if (mode === 'stick') { mode = 'tilt'; store.set('yolk-mode', mode); if (needsPermission() && !tilt.ok) { show('perm'); return; } }
+  else mode = 'stick';
+  store.set('yolk-mode', mode); applyMode();
+};
+function calibrate() { if (tilt.b != null) { tilt.b0 = tilt.b; tilt.g0 = tilt.g; } }
+$('#calBtn').onclick = () => { calibrate(); flashNote('Centred! This angle is now "still".'); };
+
+function axes() {
+  if (mode === 'stick') return stickV;
+  if (tilt.b0 == null) return { x: 0, y: 0 };
+  let db = tilt.b - tilt.b0, dg = tilt.g - tilt.g0;
+  if (db > 180) db -= 360; if (db < -180) db += 360;
+  const ang = (screen.orientation?.angle ?? window.orientation ?? 0) | 0;
+  let x = dg, y = db; // portrait
+  if (ang === 90) { x = db; y = -dg; } else if (ang === -90 || ang === 270) { x = -db; y = dg; } else if (ang === 180) { x = -dg; y = -db; }
+  const shape = v => { const a = Math.abs(v); if (a < 3) return 0; return Math.sign(v) * Math.min(1, (a - 3) / 22); };
+  return { x: shape(x), y: shape(y) };
+}
+function sendInput() {
+  if (!net || !everOpen) return;
+  const a = axes();
+  tapLevel *= 0.88;
+  const s = shaking() ? Math.max(motionOk ? motionLevel : 0, tapLevel) : 0;
+  net.fast({ t: 'i', x: +a.x.toFixed(3), y: +a.y.toFixed(3), s: +s.toFixed(2) });
+}
+
+function dash() {
+  const now = performance.now();
+  if (now < cdUntil || !net) return;
+  const s = st; if (!(s.phase === 'play' || s.phase === 'lobby') || !s.alive) return;
+  cdUntil = now + 1200; mood = 'dash'; moodUntil = now + 350;
+  net.send({ t: 'dash' }); buzz(15);
+}
+
+/* whole screen is the dash button (players watch the TV, not the phone) */
+const stage = $('#stage');
+let stickId = null, stickO = null;
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  if (st.controls === 'swing' && st.phase !== 'lobby') { // tap to swing; without motion, top half hits hard and bottom half hits soft
+    const r = stage.getBoundingClientRect();
+    sendSwing(motionOk ? 0.65 : e.clientY < r.top + r.height / 2 ? 0.92 : 0.5, false); return;
+  }
+  if (st.controls === 'shake' && st.phase !== 'lobby') { tapLevel = Math.min(1, tapLevel + 0.22); return; } // tapping fast also runs
+  if (mode === 'stick' && e.clientX < innerWidth * 0.58) {
+    stickId = e.pointerId; stickO = { x: e.clientX, y: e.clientY };
+    const r = stage.getBoundingClientRect();
+    ui.knob.style.left = (e.clientX - r.left) + 'px'; ui.knob.style.top = (e.clientY - r.top) + 'px';
+    stage.setPointerCapture?.(e.pointerId); return;
+  }
+  dash();
+});
+stage.addEventListener('pointermove', e => {
+  if (e.pointerId !== stickId) return;
+  const dx = e.clientX - stickO.x, dy = e.clientY - stickO.y, l = Math.hypot(dx, dy), R = 60;
+  const k = l > R ? R / l : 1;
+  stickV = { x: dx * k / R, y: dy * k / R };
+  ui.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+});
+const endStick = e => { if (e.pointerId !== stickId) return; stickId = null; stickV = { x: 0, y: 0 }; ui.knob.style.transform = ''; };
+stage.addEventListener('pointerup', endStick); stage.addEventListener('pointercancel', endStick);
+
+$('#readyBtn').onclick = () => {
+  if (needsPermission() && !motionOk && !motionAsk) askMotion(); // so shake games work even for joystick players
+  calibrate(); net?.send({ t: 'ready', v: !st.ready });
+};
+$('#startBtn').onclick = () => net?.send({ t: 'start' });
+$('#againBtn').onclick = () => net?.send({ t: 'again' });
+$('#lobbyBtn').onclick = () => net?.send({ t: 'lobby' });
+ui.gameSel.onchange = () => { net?.send({ t: 'pick', id: ui.gameSel.value }); ui.gameSel.blur(); };
+ui.addBot.onclick = () => net?.send({ t: 'bot' });
+
+/* keyboard, for playing or testing on a laptop: arrows or WASD to roll, space to dash or run */
+const keys = new Set();
+const keyAxes = () => { stickV = { x: (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0), y: (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0) }; };
+addEventListener('keydown', e => {
+  if (!ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (st.controls === 'swing' && st.phase !== 'lobby') sendSwing(e.shiftKey ? 0.92 : 0.6, false); else if (st.controls === 'shake' && st.phase !== 'lobby') tapLevel = Math.min(1, tapLevel + 0.22); else dash(); return; }
+  if (!/^(Arrow|[wasd]$)/.test(e.key)) return;
+  if (mode !== 'stick') { mode = 'stick'; applyMode(); }
+  keys.add(e.key); keyAxes();
+});
+addEventListener('keyup', e => { if (keys.delete(e.key)) keyAxes(); });
+document.addEventListener('gesturestart', e => e.preventDefault()); // no pinch-zoom on iOS
+
+/* ---------- avatar + cooldown ring ---------- */
+const ag = ui.av.getContext('2d');
+let blink = 0;
+function loop(t) {
+  const now = performance.now(), a = axes();
+  const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.winner === me.name ? 'win' : 'calm';
+  blink -= 1 / 60; if (blink < -3) blink = 0.12;
+  ag.clearRect(0, 0, 240, 240);
+  drawEgg(ag, 120 + a.x * 14, 128 + a.y * 14, 82, me.color, { mood: m, look: [a.x, a.y], blink: blink > 0, cracked: m === 'out' ? 1 : 0 });
+  ui.meter.style.width = `${Math.round(Math.max(motionOk ? motionLevel : 0, tapLevel) * 100)}%`;
+  const left = Math.max(0, cdUntil - now) / 1200;
+  ui.ring.style.strokeDashoffset = String(289 * left);
+  requestAnimationFrame(loop);
+}
+
+/* deep link with a code and a saved name: one tap to join */
+if (ui.room.value.length === 4 && ui.name.value) $('#joinBtn').focus();
+
+/* ---------- scan the QR code on the big screen ---------- */
+const scan = { el: $('#scan'), video: $('#cam'), text: $('#scanText'), stream: null, timer: 0 };
+const loadScript = src => new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.head.append(t); });
+function codeFrom(text) {
+  let c = '';
+  try { c = new URL(text).searchParams.get('room') || ''; } catch {}
+  if (!c && /^[A-Za-z]{4}$/.test(String(text).trim())) c = text;
+  c = cleanCode(c);
+  return c.length === 4 ? c : null;
+}
+function stopScan() {
+  clearInterval(scan.timer); scan.timer = 0;
+  scan.stream?.getTracks().forEach(t => t.stop()); scan.stream = null;
+  scan.video.srcObject = null; scan.el.hidden = true;
+}
+async function startScan() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return joinError('The camera only works on a secure (https) link. Type the 4-letter code instead.');
+  ui.joinErr.hidden = true;
+  try { scan.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+  catch { return joinError('Camera access was blocked. Allow it in your browser settings, or type the 4-letter code.'); }
+  scan.el.hidden = false; scan.text.textContent = 'Point at the code on the big screen';
+  scan.video.srcObject = scan.stream;
+  try { await scan.video.play(); } catch {}
+  let detector = null;
+  if ('BarcodeDetector' in window) try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch {}
+  if (!detector && !window.jsQR) { // iPhones have no built-in reader for web pages
+    try { await loadScript('vendor/jsQR.js'); } catch { stopScan(); return joinError('Couldn\'t load the scanner. Type the 4-letter code instead.'); }
+  }
+  const cv = document.createElement('canvas'), cg = cv.getContext('2d', { willReadFrequently: true });
+  let busy = false;
+  scan.timer = setInterval(async () => {
+    const v = scan.video;
+    if (busy || !scan.stream || v.readyState < 2 || !v.videoWidth) return;
+    busy = true;
+    let text = null;
+    try {
+      if (detector) text = (await detector.detect(v))[0]?.rawValue;
+      else {
+        const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+        cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+        cg.drawImage(v, 0, 0, cv.width, cv.height);
+        text = window.jsQR(cg.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data;
+      }
+    } catch {}
+    busy = false;
+    if (!text || !scan.stream) return;
+    const code = codeFrom(text);
+    if (!code) { scan.text.textContent = 'That isn\'t an Eggcade code. Try the one on the big screen.'; return; }
+    stopScan(); buzz(30);
+    ui.room.value = code;
+    if (ui.name.value.trim()) $('#joinForm').requestSubmit(); else ui.name.focus();
+  }, 160);
+}
+$('#scanBtn').onclick = startScan;
+$('#scanCancel').onclick = stopScan;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && scan.stream) stopScan(); });
+
+/* ---------- motion check: tap your name five times to show what the phone's sensors are reporting ---------- */
+const diag = $('#diag'); let diagTaps = 0;
+ui.me.addEventListener('pointerdown', e => { e.stopPropagation(); if (++diagTaps >= 5) diag.hidden = false; });
+if (qs.has('debug')) diag.hidden = false;
+setInterval(() => {
+  if (diag.hidden) return;
+  diag.textContent = `asked: ${motionAsk || 'no'} (${askLog || '-'}) · needs tap: ${needsPermission()} · https: ${window.isSecureContext} · tilt events: ${seen.ori} · shake events: ${seen.mot} · peak: ${seen.peak.toFixed(1)} · level: ${motionLevel.toFixed(2)} · mode: ${mode} · game: ${st.controls || '-'}`;
+}, 300);

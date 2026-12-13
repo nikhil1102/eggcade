@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eggcade — big screen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 12%27 shape-rendering=%27crispEdges%27 fill=%27%23ffc21a%27%3E%3Cpath d=%27M3 0h4v1H3zM2 1h6v1H2zM1 2h8v2H1zM0 4h10v5H0zM1 9h8v2H1zM2 11h6v1H2z%27/%3E%3Cpath fill=%27%2315112b%27 d=%27M2 6h1v1H2zM7 6h1v1H7zM3 8h4v1H3z%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Jersey+25&display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/host.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <header id="score" hidden></header>
+  <div id="hud" hidden></div>
+</div>
+
+<aside id="lobby">
+  <h1 class="logo"><i data-px="egg"></i>Eggcade</h1>
+  <div class="join">
+    <div id="qr" aria-label="QR code to join"></div>
+    <div>
+      <p class="small">Scan with a phone camera, or open</p>
+      <p id="url" class="url"></p>
+      <p class="small">and enter this code</p>
+      <p id="code" class="code" aria-live="polite"></p>
+    </div>
+  </div>
+  <h2>Choose a game</h2>
+  <div id="games"></div>
+  <p id="blurb"></p>
+  <h2>Players <span id="count"></span></h2>
+  <ul id="list"></ul>
+  <p id="hint" class="hint"></p>
+  <div class="row">
+    <button id="bot" class="ghost">+ Bot</button>
+    <button id="target" class="ghost">First to 3</button>
+    <button id="start" class="go" disabled>Start</button>
+  </div>
+</aside>
+
+<div id="banner" hidden></div>
+<div id="toast" hidden></div>
+
+<div id="tools">
+  <button id="mute" class="icon ghost" aria-label="Mute sound"></button>
+  <button id="fs" class="icon ghost" aria-label="Full screen">⛶</button>
+</div>
+
+<div id="gate">
+  <div>
+    <h1 class="logo"><i data-px="egg"></i>Eggcade</h1>
+    <p>Party games where this screen is the arcade machine and every phone is a controller. Put it on a TV everyone can see.</p>
+    <ul class="lineup" id="lineup"></ul>
+    <button id="open" class="go">Press start</button>
+    <p class="small">Sound plays from this screen. No app to install.</p>
+  </div>
+</div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/host.js"></script>
+</body>
+</html>
