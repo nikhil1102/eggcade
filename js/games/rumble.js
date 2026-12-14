@@ -1,6 +1,6 @@
 import { R0, ringPlace, drawPan, seek, nearest } from './pan.js';
 
-const PAN_MIN = 170, SHRINK_AFTER = 20, SHRINK_RATE = 14;
+const PAN_MIN = 170, PAN_END = 40, SHRINK_AFTER = 20, SHRINK_RATE = 14, SUDDEN = 50;
 
 export default {
   id: 'rumble', name: 'Pan Rumble', controls: 'roll',
@@ -10,7 +10,8 @@ export default {
   setup(c, list) { ringPlace(list); return { panR: R0 }; },
   step(c, dt, eggs) {
     const G = c.G;
-    if (c.playT > SHRINK_AFTER) G.panR = Math.max(PAN_MIN, G.panR - SHRINK_RATE * dt);
+    // The pan shrinks, holds for a while, then closes right in, so a round can never stall.
+    if (c.playT > SHRINK_AFTER) G.panR = Math.max(c.playT > SUDDEN ? PAN_END : PAN_MIN, G.panR - SHRINK_RATE * dt);
     for (const p of eggs) if (Math.hypot(p.x, p.y) > G.panR) c.knockOut(p);
     if (Math.random() < 0.3) c.bubble(G.panR);
   },

@@ -11,7 +11,7 @@ import { sprite, paintSprites } from './icons.js';
 /* ---------- tuning ---------- */
 const EGG_R = 40;
 const ACC = 1500, FRICTION = 2.1, MAX_V = 520;
-const DASH_V = 680, DASH_T = 0.28, DASH_CD = 1.2;
+const DASH_V = 680, DASH_T = 0.28, DASH_CD = 1.2, BOT_PUSH = 0.78, BOT_LAG = 0.09, BOT_DASH_CD = 2.4;
 const STALE_MS = 250, GONE_MS = 5000, FORGET_MS = 60000;
 const STEP = 1 / 60, INTRO = 2.8;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,6 +27,7 @@ const names = l => l.length < 2 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} &
 
 /* ---------- state ---------- */
 const players = new Map(); // pid -> player
+let targetAuto = true; // big rooms play shorter matches unless someone picks a length by hand
 let phase = 'lobby', phaseT = 0, playT = 0, round = 0, target = 3, lastWinners = [], roundKey = 0;
 let picked = 'rumble', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, introT = 0;
 try { const s = sessionStorage.getItem('yolk-game'); if (s === 'shuffle' || ORDER.includes(s)) picked = s; } catch {}
@@ -275,7 +276,13 @@ function spawnLobby(p) {
 /* ---------- physics ---------- */
 const eggsNow = () => [...players.values()].filter(p => p.alive && p.fall < 0);
 function inputOf(p, now) {
-  if (p.bot) return phase === 'lobby' ? lobbyBot(p) : phase === 'play' && game.bot ? game.bot(api, p) : ZERO;
+  if (p.bot) {
+    if (phase === 'lobby') return lobbyBot(p);
+    // Bots are there to fill seats, not to win: they react a beat late and push less hard than a person can.
+    const want = phase === 'play' && game.bot ? game.bot(api, p) : ZERO, b = p.botIn || (p.botIn = { x: 0, y: 0 });
+    b.x += (want.x * BOT_PUSH - b.x) * BOT_LAG; b.y += (want.y * BOT_PUSH - b.y) * BOT_LAG;
+    return b;
+  }
   if (!p.connected || now - p.in.t > STALE_MS) return ZERO;
   return p.in;
 }
@@ -286,7 +293,7 @@ function tryDash(p) {
   if (l < 0.2) { dx = p.vx; dy = p.vy; l = Math.hypot(dx, dy); }
   if (l < 1) { dx = -p.x; dy = -p.y; l = Math.hypot(dx, dy) || 1; }
   p.vx += dx / l * DASH_V; p.vy += dy / l * DASH_V;
-  p.dashT = DASH_T; p.cd = DASH_CD;
+  p.dashT = DASH_T; p.cd = p.bot && phase === 'play' ? BOT_DASH_CD : DASH_CD;
   sfx.dash();
   for (let k = 0; k < 8; k++) puff(p.x - dx / l * EGG_R, p.y - dy / l * EGG_R, '#fff6e6', 90);
 }
@@ -446,7 +453,7 @@ function draw(t) {
       g.fillStyle = 'rgba(20,15,12,.8)'; roundRect(lx - w / 2, ly, w, 30, 15); g.fill();
       g.fillStyle = (phase !== 'lobby' && gm.labelColor?.(api, p)) || c; g.fillText(label, lx, ly + 22);
       if (leader && leader === p && p.score > 0) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', side ? lx + w / 2 + 20 : p.x, side ? ly + 25 : p.y - r - 58); }
-      if (p.cd > 0 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.cd / DASH_CD)); g.stroke(); }
+      if (p.cd > 0 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - p.cd / DASH_CD)); g.stroke(); }
     }
   }
   gm.drawTop?.(api, g, t);
@@ -476,6 +483,7 @@ function renderLobby() {
     ${p.bot ? `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="st ${!p.connected ? 'off' : p.ready ? 'ok' : ''}">${!p.connected ? 'Lost' : p.ready ? 'Ready' : 'Joined'}</span>${p.connected ? '' : `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>`}`}</li>`).join('')
     + (open ? `<li class="open">${ps.length ? `Room for ${open} more` : 'Scan the code with a phone to join'}</li>` : '');
   el.count.textContent = `${ps.length}/${MAX_PLAYERS}`;
+  if (targetAuto && phase === 'lobby') { target = active().length >= 6 ? 2 : 3; el.target.textContent = `First to ${target}`; }
   el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}" class="${id === picked ? 'on' : ''}" aria-pressed="${id === picked}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
   el.blurb.textContent = picked === 'shuffle' ? 'A different game every round. Keeps everyone guessing.' : GAMES[picked].blurb;
   const n = active().length;
@@ -505,7 +513,7 @@ const hideToast = () => { el.toast.hidden = true; };
 el.bot.onclick = () => { if (addBot()) { sfx.join(); renderLobby(); broadcastState(); maybeAutoStart(); } };
 el.list.onclick = e => { const id = e.target.dataset?.kick; if (id) { players.delete(id); renderLobby(); broadcastState(); } };
 el.games.onclick = e => { const id = e.target.closest('[data-g]')?.dataset.g; if (id) setPicked(id); };
-el.target.onclick = () => { target = target === 3 ? 5 : target === 5 ? 1 : 3; el.target.textContent = `First to ${target}`; broadcastState(); };
+el.target.onclick = () => { targetAuto = false; target = target === 1 ? 2 : target === 2 ? 3 : target === 3 ? 5 : 1; el.target.textContent = `First to ${target}`; broadcastState(); };
 el.start.onclick = () => canStart() && startMatch();
 const muteIcon = () => { el.mute.textContent = '♪'; el.mute.style.opacity = isMuted() ? 0.4 : 1; el.mute.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Mute sound'); };
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(); };

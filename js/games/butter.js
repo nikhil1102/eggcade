@@ -44,7 +44,7 @@ export default {
     }
     G.time -= dt;
     if (G.time <= 0 && G.score[0] !== G.score[1]) { G.done = G.score[0] > G.score[1] ? 0 : 1; return; }
-    if (G.time < -20) { G.done = -1; return; } // nobody can break the tie: call it a draw
+    if (G.time < -20) { G.done = b.x >= 0 ? 0 : 1; G.tie = true; return; } // still level after extra time: the side that has pushed the butter into the other half takes it
     let touched = false;
     for (const p of eggs) {
       let nx = b.x - p.x, ny = b.y - p.y; const d = Math.hypot(nx, ny), min = c.EGG_R + BR;
@@ -81,11 +81,11 @@ export default {
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
-  winLabel(c) { return TEAMS[c.G.done]?.name; },
+  winLabel(c) { const G = c.G; return G.tie ? `${TEAMS[G.done].name} (butter in ${TEAMS[1 - G.done].name.split(' ')[0]}'s half)` : TEAMS[G.done]?.name; },
   nobody: 'It\'s a draw!',
   hud(c) {
     const G = c.G;
-    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : 'Next goal wins!'}</small>`;
+    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : `Next goal wins! ${Math.max(0, Math.ceil(20 + G.time))}`}</small>`;
   },
   labelColor(c, p) { return TEAMS[p.team]?.c; },
   status(c, p) { const G = c.G; return { status: `${TEAMS[p.team]?.name || ''} · ${G.score[0]}–${G.score[1]}`, big: 'Tap to dash' }; },

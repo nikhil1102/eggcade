@@ -56,7 +56,7 @@ function launch(c, p, q, power, serve, early) {
   G.ball = { from, to, T, t: 0, kind, power, recv, by: p, fire, bounced: false, trail: [], why: early ? 'swung too early' : 'swung too late' };
   G.window = WINDOW * (1 - 0.4 * stretch); G.stretch = stretch;
   G.phase = 'fly'; G.rally++; G.hitter = kind === 'in' ? recv : null;
-  if (recv.bot) { G.botAt = T + gauss() * (0.12 + 0.12 * stretch + 0.02 * G.rally); G.botPow = 0.45 + Math.random() * 0.45; }
+  if (recv.bot) { G.botAt = T + gauss() * (0.125 + 0.12 * stretch + 0.016 * G.rally); G.botPow = 0.45 + Math.random() * 0.45; }
   p.swingT = 0.28;
   if (kind === 'in') c.send(recv, { t: 'buzz', p: 20 }); // a nudge in the hand: this one is yours
   c.sfx.pop(power, G.rally);
