@@ -473,7 +473,7 @@ function frame(t) {
 function renderLobby() {
   const ps = [...players.values()].filter(p => !p.temp), open = MAX_PLAYERS - ps.length;
   el.list.innerHTML = ps.map((p, i) => `<li><span class="tag">P${i + 1}</span><span class="dot" style="background:${COLORS[p.ci].c}"></span><span class="name">${esc(p.name)}</span>
-    ${p.bot ? `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="st ${!p.connected ? 'off' : p.ready ? 'ok' : ''}">${!p.connected ? 'Lost' : p.ready ? 'Ready' : 'Joined'}</span>`}</li>`).join('')
+    ${p.bot ? `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="st ${!p.connected ? 'off' : p.ready ? 'ok' : ''}">${!p.connected ? 'Lost' : p.ready ? 'Ready' : 'Joined'}</span>${p.connected ? '' : `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>`}`}</li>`).join('')
     + (open ? `<li class="open">${ps.length ? `Room for ${open} more` : 'Scan the code with a phone to join'}</li>` : '');
   el.count.textContent = `${ps.length}/${MAX_PLAYERS}`;
   el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}" class="${id === picked ? 'on' : ''}" aria-pressed="${id === picked}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
