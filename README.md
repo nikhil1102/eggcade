@@ -1,21 +1,40 @@
 # Eggcade
 
-Party games for one room. Your TV is the arcade machine, and every phone is a controller you tilt, tap and swing. 2 to 8 players, nothing to install, no accounts.
+**Turn any TV into a party arcade. Every phone is a controller.**
 
-![The lobby, with Tomato Tennis picked](docs/screenshots/lobby.jpg)
-![A match being won](docs/screenshots/winner.jpg)
+Open one link on the big screen, scan the code, and up to 8 phones become motion controllers. There is nothing to install, no accounts, no console, and it's free.
+
+![The Eggcade start screen with its eight games](docs/screenshots/start.jpg)
+
+## Why people like it
+
+- **You swing your phone like a racket.** Tomato Tennis reads a real swing, so people stand up to play.
+- **Every phone is a secret screen.** In Rotten Egg, one player's phone quietly tells them they're the rotten one. The TV never gives it away.
+- **Ten seconds from "let's play" to playing.** Scan the code, type a name, go. Nobody downloads an app.
+- **Never short of players.** Bots fill the empty seats and give them up when a real person joins.
+- **No server and no bill.** It is a folder of plain web files. Anyone can put up their own copy with one click.
 
 ## The games
 
 | Game | How it plays | Phone |
 |---|---|---|
 | Pan Rumble | Bump the other eggs off the hot pan. Last egg standing wins. | Tilt to roll, tap to dash |
-| Tomato Tennis | Two teams rally a tomato over the net. Your egg runs to the ball; you swing when it says SWING!. First team to 5 points. | Swing the phone, or tap |
+| Tomato Tennis | Two teams rally a tomato over the net. Your egg runs to the ball; you swing when it says SWING! First team to 5 points. | Swing the phone, or tap |
+| Rotten Egg | One egg is secretly rotten and spoils everyone it bumps. They join in. Stay fresh until the clock runs out. | Tilt to roll, and keep your screen to yourself |
+| Chef's Looking | Race across the counter while the chef's back is turned. When the chef looks, anyone still moving goes back to the start. | Tilt to run, hold flat to freeze |
+| Egg Curling | Take turns sliding your egg toward the plate and knocking the others off it. Closest to the middle wins. | Swing to aim, swing again for power |
 | Butter Ball | Two teams knock the butter into the other goal. First team to 2 goals takes the round. | Tilt to roll, tap to dash |
 | Hot Pepper | Bump someone to pass the burning pepper. Holding it when it pops puts you out. | Tilt to roll, tap to dash |
 | Crumb Grab | Grab the most crumbs in 45 seconds. Bump the others to make them spill. | Tilt to roll, tap to dash |
 
-Pick **Shuffle** for a different game every round. A match is first to 3 round wins; a button in the lobby changes that to 1 or 5.
+Pick **Shuffle** for a different game every round. A match is first to 3 round wins (first to 2 with six or more players); a button in the lobby changes that.
+
+| | |
+|---|---|
+| ![Tomato Tennis: a perfect return, with the next hitter told to wait](docs/screenshots/tomato-tennis.jpg) **Tomato Tennis** | ![Chef's Looking: the chef has turned round and caught two eggs moving](docs/screenshots/chefs-looking.jpg) **Chef's Looking** |
+| ![Rotten Egg: the reveal, showing who was spoiled and where it started](docs/screenshots/rotten-egg.jpg) **Rotten Egg** | ![Egg Curling: a player locking in the power of a throw](docs/screenshots/egg-curling.jpg) **Egg Curling** |
+
+![Confetti as a player wins the match](docs/screenshots/winner.jpg)
 
 ## Host your own copy (about 5 minutes, free)
 
@@ -68,7 +87,7 @@ Eggcade is a folder of plain web files. There is no server to run and nothing to
 |---|---|
 | The QR code opens nothing on the phone | The big screen is on a `localhost` address. Open it from your https address instead. |
 | An iPhone doesn't tilt or swing | Close the Safari tab, open the link again and tap **Allow**. Open it in Safari itself, not inside another app. `motion.html` on your address shows what the phone's sensors report. |
-| A phone has no motion at all | It still plays: there is an on-screen joystick, and Tomato Tennis can be played by tapping. |
+| A phone has no motion at all | It still plays: there is an on-screen joystick, and the swing games (Tomato Tennis, Egg Curling) can be played by tapping. |
 | "Waiting for the screen" on phones | The big screen's tab is hidden or asleep. Bring it to the front. |
 | Laggy controls | Put the phones and the big screen on the same Wi-Fi. |
 

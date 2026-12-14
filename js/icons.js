@@ -28,6 +28,15 @@ const ICONS = {
   crumbs: S('0 0 32 32', `
     <circle cx="11" cy="12" r="6.5" fill="#e0a85a" ${O}/><circle cx="22" cy="19" r="5.5" fill="#ffc21a" ${O}/>
     <circle cx="10" cy="24" r="3.5" fill="#e0a85a" ${O}/><circle cx="23" cy="7" r="2.5" fill="#e0a85a" ${O}/>`),
+  chef: S('0 0 32 32', `
+    <circle cx="9" cy="12" r="6.5" fill="#f3ecd8" ${O}/><circle cx="23" cy="12" r="6.5" fill="#f3ecd8" ${O}/><circle cx="16" cy="9" r="7.5" fill="#f3ecd8" ${O}/>
+    <path d="M8 14H24V26Q16 29 8 26Z" fill="#f3ecd8" ${O}/><path d="M8 22H24" fill="none" ${O}/>`),
+  rotten: S('0 0 32 32', `
+    <path d="M16 6C24 6 27 17 27 21C27 27 22 30 16 30C10 30 5 27 5 21C5 17 8 6 16 6Z" fill="#9bd12e" ${O}/>
+    <circle cx="12" cy="20" r="1.8" fill="#15112b"/><circle cx="20" cy="20" r="1.8" fill="#15112b"/><path d="M12 25Q16 22.5 20 25" fill="none" stroke="#15112b" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M10 5Q8 3.5 10 2M16 4Q14 2.5 16 1M22 5Q20 3.5 22 2" fill="none" stroke="#9bd12e" stroke-width="1.8" stroke-linecap="round"/>`),
+  curling: S('0 0 32 32', `
+    <circle cx="16" cy="16" r="14" fill="#f3ecd8" ${O}/><circle cx="16" cy="16" r="10" fill="#3b8cff"/><circle cx="16" cy="16" r="6.5" fill="#f3ecd8"/><circle cx="16" cy="16" r="3.5" fill="#ff5a4e"/>`),
   shuffle: S('0 0 32 32', `
     <rect x="4" y="4" width="24" height="24" rx="6" fill="#f3ecd8" ${O}/>
     <circle cx="11" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="21" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="16" cy="16" r="2.4" fill="#ff3d8b"/>

@@ -42,7 +42,8 @@ function preview(id) {
   pv = GAMES[id] || GAMES.rumble; pvT = 0;
   const list = [...players.values()];
   for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, tint: null, crumbs: 0 });
-  G = pv.setup(api, list) || {};
+  try { G = pv.setup(api, list) || {}; }
+  catch (e) { console.warn('preview failed', id, e); pv = GAMES.rumble; G = pv.setup(api, list) || {}; } // a broken preview must never take the lobby down
 }
 const previewPick = () => preview(picked === 'shuffle' ? ORDER[0] : picked);
 function lobbyBot(p) { // bots just mill about while everyone joins
@@ -194,7 +195,7 @@ function sendState(p) {
   const gm = phase === 'lobby' ? null : game, extra = (gm && phase === 'play' && gm.status?.(api, p)) || {};
   net.send(p.pid, { t: 'st', phase, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
     count: players.size, canStart: canStart(), winners: lastWinners, place: rank().indexOf(p) + 1, round,
-    game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', tip: gm?.tip,
+    game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
     color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
 const broadcastState = () => players.forEach(sendState);

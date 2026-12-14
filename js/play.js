@@ -109,7 +109,7 @@ function render() {
   ui.pad.classList.toggle('dead', live && !s.alive);
   ui.pad.classList.toggle('shake', s.controls === 'shake' && live);
   ui.pad.classList.toggle('swing', s.controls === 'swing' && live);
-  ui.pad.classList.toggle('taps', s.controls === 'swing' && live && !motionOk); // no motion on this phone: two tap zones instead
+  ui.pad.classList.toggle('taps', s.controls === 'swing' && live && !motionOk && s.zones !== false); // no motion on this phone: two tap zones instead
   ui.pad.classList.toggle('hot', !!s.hot && s.phase === 'play');
   ui.stick.hidden = mode !== 'stick' || s.controls !== 'roll';
   ui.motion.hidden = !(needsPermission() && !motionOk); // iPhone that hasn't allowed motion yet
