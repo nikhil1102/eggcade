@@ -1,15 +1,16 @@
 import { R0, ringPlace, drawPan, seek, nearest } from './pan.js';
 
-const fuseFor = n => n >= 5 ? 6 + Math.random() * 4 : 10 + Math.random() * 6;
+const fuseFor = n => n >= 4 ? 6 + Math.random() * 3 : 7 + Math.random() * 3;
+const pepperCount = n => n >= 4 ? 2 : 1;
 const holds = (G, p) => G.peppers.some(k => k.holder === p);
 
 function give(c) {
-  const G = c.G, eggs = c.eggs(), want = eggs.length >= 6 ? 2 : 1;
+  const G = c.G, eggs = c.eggs(), want = pepperCount(eggs.length);
   while (G.peppers.length < want) {
     const free = eggs.filter(p => !holds(G, p));
     if (!free.length) break;
     const h = free[Math.floor(Math.random() * free.length)], f = fuseFor(eggs.length);
-    G.peppers.push({ holder: h, fuse: f, total: f, from: null, guard: 0 });
+    G.peppers.push({ holder: h, fuse: f, total: f, from: null, guard: 0, grace: 2.4 });
     c.send(h, { t: 'buzz', p: [60, 40, 60] });
   }
   c.sfx.beep(true); c.sync();
@@ -17,14 +18,13 @@ function give(c) {
 
 export default {
   id: 'pepper', name: 'Hot Pepper', controls: 'roll',
-  blurb: 'One egg holds a burning pepper. Bump someone to pass it on. Holding it when it pops? You\'re out.',
+  blurb: 'Watch for a burning pepper, or two with four or more eggs. Bump someone to pass it on. Holding it when it pops? You\'re out.',
   tip: 'Bump to pass the pepper',
   view: { w: R0 + 90, h: R0 + 90 },
-  fill: n => Math.max(0, 3 - n),
   setup(c, list) { ringPlace(list); return { peppers: [], wait: 0.8 }; },
   step(c, dt, eggs) {
     const G = c.G;
-    if (eggs.length > 1 && G.peppers.length < (eggs.length >= 6 ? 2 : 1)) { G.wait -= dt; if (G.wait <= 0) { give(c); G.wait = 1.2; } }
+    if (eggs.length > 1 && G.peppers.length < (pepperCount(eggs.length))) { G.wait -= dt; if (G.wait <= 0) { give(c); G.wait = 1.2; } }
     for (const k of [...G.peppers]) {
       k.guard -= dt;
       const was = k.fuse; k.fuse -= dt;
@@ -44,7 +44,10 @@ export default {
       if (k.holder !== p && k.holder !== q) continue;
       const to = k.holder === p ? q : p;
       if (holds(G, to) || (k.guard > 0 && k.from === to)) continue;
-      k.from = k.holder; k.holder = to; k.guard = 0.6; k.fuse = Math.max(k.fuse, 1.2);
+      k.from = k.holder; k.holder = to; k.guard = 0.6;
+      // Give late catches a chance, with a fixed budget for the entire fuse.
+      const extra = Math.min(k.grace, Math.max(0, 1.2 - k.fuse));
+      k.fuse += extra; k.grace -= extra;
       c.sfx.dash(); c.send(to, { t: 'buzz', p: [60, 40, 60] }); c.sync();
       break;
     }
@@ -61,7 +64,7 @@ export default {
       g.strokeStyle = '#ff5a2a'; g.lineWidth = 8; g.lineCap = 'round';
       g.beginPath(); g.arc(h.x, h.y, c.EGG_R + 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); g.stroke();
       g.globalAlpha = 1;
-      g.save(); g.translate(h.x + 26, h.y - 62); g.rotate(-0.5 + Math.sin(t / 110) * 0.12);
+      g.save(); g.translate(h.x, h.y - c.EGG_R - 88); g.rotate(-0.5 + Math.sin(t / 110) * 0.12);
       const f = 0.8 + 0.2 * Math.sin(t / 60);
       g.fillStyle = '#ffc21a'; g.beginPath(); g.ellipse(0, -26 * f, 8 * f, 16 * f, 0, 0, 7); g.fill();
       g.fillStyle = '#e8281c'; g.strokeStyle = '#7a0e08'; g.lineWidth = 2.5;
@@ -69,6 +72,10 @@ export default {
       g.strokeStyle = '#2fc66a'; g.lineWidth = 5; g.beginPath(); g.moveTo(-1, -12); g.quadraticCurveTo(-2, -20, 5, -22); g.stroke();
       g.restore();
     }
+  },
+  hud(c) {
+    const left = c.eggs().length, live = c.G.peppers.length; // no countdown: not knowing when it pops is the game
+    return `${left} left<small>${live > 1 ? `${live} peppers burning` : live ? 'Pepper burning' : 'Get ready'}</small>`;
   },
   mood(c, p) { return holds(c.G, p) ? 'scared' : null; },
   status(c, p) {

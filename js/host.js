@@ -1,9 +1,12 @@
 import { createHost, newCode, cleanCode, keepAwake, LOCAL } from './net.js';
-import { COLORS, MAX_PLAYERS, drawEgg } from './shared.js';
+import { COLORS, MAX_PLAYERS, drawEgg, shuffled } from './shared.js';
 import { unlockAudio, sfx, sizzle, setMuted, isMuted } from './audio.js';
 import { GAMES, ORDER } from './games/index.js';
 import { R0 } from './games/pan.js';
-import { sprite, paintSprites } from './icons.js';
+import { marquee, cover } from './illustrations.js';
+import { standings, showPodium } from './results.js';
+import { soloControls } from './solo.js';
+import { icon, paintIcons, sprite, paintSprites } from './icons.js';
 
 // This file is the shared core: the room, players, lobby, match flow, egg physics and drawing.
 // The rules of each game live in js/games/*.js.
@@ -31,6 +34,10 @@ let targetAuto = true; // big rooms play shorter matches unless someone picks a 
 let phase = 'lobby', phaseT = 0, playT = 0, round = 0, target = 3, lastWinners = [], roundKey = 0;
 let picked = 'rumble', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, introT = 0;
 try { const s = sessionStorage.getItem('yolk-game'); if (s === 'shuffle' || ORDER.includes(s)) picked = s; } catch {}
+const params = new URLSearchParams(location.search);
+const solo = params.has('solo');
+let practice, result, deck;
+if (ORDER.includes(params.get('game'))) picked = params.get('game');
 let shake = 0;
 const confetti = [], PARTY = ['#ffc21a', '#ff3d8b', '#33e1ff', '#3df2a0', '#f3ecd8', '#5b2bd1'];
 function party() { if (REDUCED) return; for (let i = 0; i < 220; i++) confetti.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.8, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3, s: Math.random() * 6, w: 8 + Math.random() * 8, h: 12 + Math.random() * 10, c: PARTY[i % PARTY.length] }); }
@@ -46,10 +53,13 @@ function preview(id) {
   catch (e) { console.warn('preview failed', id, e); pv = GAMES.rumble; G = pv.setup(api, list) || {}; } // a broken preview must never take the lobby down
 }
 const previewPick = () => preview(picked === 'shuffle' ? ORDER[0] : picked);
-function lobbyBot(p) { // bots just mill about while everyone joins
+function lobbyBot(p) { // Give each bot space to roam, with room to read the names.
   p.botWob = (p.botWob || Math.random() * 6) + 0.02;
-  const d = Math.hypot(p.x, p.y), pull = d > 150 ? 0.6 : 0;
-  return { x: Math.sin(p.botWob * 1.7) * 0.5 - (p.x / (d || 1)) * pull, y: Math.cos(p.botWob * 1.3) * 0.5 - (p.y / (d || 1)) * pull };
+  const angle = p.ci * Math.PI / 4 + phaseT * 0.11;
+  const dx = Math.cos(angle) * 218 + Math.sin(p.botWob) * 23 - p.x;
+  const dy = Math.sin(angle) * 175 + Math.cos(p.botWob) * 23 - p.y;
+  const scale = Math.max(100, Math.hypot(dx,dy) * 1.6);
+  return { x: dx / scale, y: dy / scale };
 }
 
 /* ---------- room ---------- */
@@ -71,8 +81,31 @@ function openRoom() {
   net.on('leave', pid => { const p = players.get(pid); if (p) markGone(p); });
   net.on('msg', onMsg);
   setInterval(() => { net.broadcast({ t: 'hb' }); housekeeping(); }, 1000);
-  setInterval(() => { if (phase === 'play') { broadcastState(); renderHud(); } }, 400); // live scores and prompts on the phones
+  setInterval(() => { if (phase === 'play') broadcastState(); }, 400); // live scores and prompts on the phones
 }
+
+let inviteOpen = true, previousSize = 0;
+function updateInvite() {
+  const shown = inviteOpen && phase === 'lobby' && $('#gate').hidden && !el.qr.disabled;
+  $('#invite').hidden = !shown;
+  el.qr.setAttribute('aria-expanded',String(shown));
+  el.qr.setAttribute('aria-label', shown ? 'Preview the arena' : 'Enlarge room QR code');
+  if (!el.qr.disabled) $('#joinMethod').textContent = shown ? 'No camera? Visit' : 'Scan to join, or visit';
+  const featured = $('#featured');
+  if (shown && featured.dataset.game !== picked) {
+    featured.dataset.game = picked;
+    featured.innerHTML = cover(picked);
+  }
+}
+function toggleInvite() {
+  inviteOpen = !inviteOpen;
+  updateInvite();
+  if (!inviteOpen) el.qr.focus({preventScroll:true});
+}
+el.qr.onclick = $('#invite').onclick = toggleInvite;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#invite').hidden) toggleInvite();
+});
 
 function showJoin(c) {
   const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
@@ -80,13 +113,18 @@ function showJoin(c) {
   el.code.innerHTML = [...c].map(ch => `<b>${esc(ch)}</b>`).join(''); // one tile per letter, like entering initials
   el.url.textContent = base.replace(/^https?:\/\//, '') + 'play.html';
   const q = qrcode(0, 'M'); q.addData(url); q.make();
-  el.qr.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $('#miniQR').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $('#largeQR').innerHTML = $('#miniQR').innerHTML;
+  $('#codeHint').hidden = false;
+  $('#largeCode').innerHTML = el.code.innerHTML;
+  el.qr.disabled = false;
+  updateInvite();
   window.__joinUrl = url; // handy for testing
 }
 
 function freeColor(want) {
   const used = new Set([...players.values()].map(p => p.ci));
-  if (want != null && !used.has(want)) return want;
+  if (Number.isInteger(want) && COLORS[want] && !used.has(want)) return want;
   for (let i = 0; i < COLORS.length; i++) if (!used.has(i)) return i;
   return Math.floor(Math.random() * COLORS.length);
 }
@@ -119,14 +157,25 @@ function onJoin(pid, meta) {
   let p = players.get(pid);
   if (p) { // rejoin: same egg, same score
     p.connected = true; p.seen = performance.now(); p.goneAt = 0;
+    p.lastSeq = -1;
+    p.in = ZERO;
     if (meta.name && meta.name !== p.name) p.name = uniqueName(meta.name, pid);
   } else {
-    if (players.size >= MAX_PLAYERS) {
-      const bot = [...players.values()].find(q => q.bot); // a real person beats a bot
-      if (bot) players.delete(bot.pid);
-      else { net.send(pid, { t: 'full' }); setTimeout(() => net.drop(pid), 300); return; }
+    // The current game can still hold references to a hitter, thrower or pepper holder.
+    // Reserve the bot's seat for the next round without pulling it out of this one.
+    const seats = roster();
+    const bot = seats.length >= MAX_PLAYERS && seats.find(q => q.bot);
+    if (seats.length >= MAX_PLAYERS && !bot) {
+      net.send(pid, { t: 'full' });
+      setTimeout(() => { if (!players.has(pid)) net.drop(pid); }, 300);
+      return;
+    }
+    if (bot) {
+      if (phase === 'lobby' || phase === 'matchEnd') players.delete(bot.pid);
+      else bot.retiring = true;
     }
     p = newPlayer(pid, meta.name, false, meta.color);
+    if (bot) p.ci = bot.ci;
     players.set(pid, p);
     if (phase === 'lobby') spawnLobby(p);
     else { p.spectator = true; }
@@ -134,22 +183,33 @@ function onJoin(pid, meta) {
   }
   sendYou(p); renderLobby(); renderScore(); broadcastState();
 }
-function markGone(p) { if (!p.connected) return; p.connected = false; p.goneAt = performance.now(); p.ready = false; renderLobby(); renderScore(); broadcastState(); }
+function markGone(p) {
+  if (!p.connected) return;
+  p.connected = false; p.goneAt = performance.now(); p.ready = false; p.in = ZERO;
+  renderLobby(); renderScore(); broadcastState();
+}
 
 function housekeeping() {
   const now = performance.now();
   for (const p of players.values()) {
     if (p.bot) continue;
     if (p.connected && now - p.seen > GONE_MS) markGone(p);
-    if (!p.connected && now - p.goneAt > FORGET_MS && (phase === 'lobby' || phase === 'matchEnd')) { players.delete(p.pid); renderLobby(); renderScore(); }
+    if (!p.connected && now - p.goneAt > FORGET_MS && (phase === 'lobby' || phase === 'matchEnd')) {
+      players.delete(p.pid); net.drop(p.pid); renderLobby(); renderScore(); broadcastState();
+    }
   }
 }
 
 function onMsg(pid, m) {
   const p = players.get(pid);
-  if (!p || !m) return;
+  if (!p || p.bot || !m) return;
+  if (m.t === 'i' && m.seq != null) {
+    if (!Number.isSafeInteger(m.seq) || m.seq <= (p.lastSeq ?? -1)) return;
+    p.lastSeq = m.seq;
+  }
   p.seen = performance.now();
-  if (!p.connected) { p.connected = true; p.goneAt = 0; renderLobby(); renderScore(); }
+  if (!p.connected) { p.connected = true; p.goneAt = 0; renderLobby(); renderScore(); broadcastState(); }
+  if ((waitingT || document.hidden) && (m.t === 'dash' || m.t === 'swing')) return;
   switch (m.t) {
     case 'i': {
       const x = +m.x, y = +m.y, s = +m.s || 0;
@@ -191,10 +251,11 @@ function sendYou(p) {
 const GAME_LIST = [...ORDER.map(id => [id, GAMES[id].name]), ['shuffle', 'Shuffle']];
 const colorOf = p => (phase !== 'lobby' && p.tint) || COLORS[p.ci].c; // team games dress each side in its own colours
 function sendState(p) {
-  if (p.bot) return;
-  const gm = phase === 'lobby' ? null : game, extra = (gm && phase === 'play' && gm.status?.(api, p)) || {};
-  net.send(p.pid, { t: 'st', phase, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
-    count: players.size, canStart: canStart(), winners: lastWinners, place: rank().indexOf(p) + 1, round,
+  if (p.bot || solo) return;
+  const gm = phase === 'lobby' ? null : game, extra = (gm && !p.spectator && phase === 'play' && gm.status?.(api, p)) || {};
+  net.send(p.pid, { t: 'st', phase, waiting: !!waitingT, paused: !!document.hidden, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
+    count: roster().length, canStart: canStart(), winners: lastWinners, round,
+    place: result?.places.find(q => q.name === p.name)?.place, result,
     game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
     color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
@@ -202,8 +263,30 @@ const broadcastState = () => players.forEach(sendState);
 const rank = () => [...players.values()].sort((a, b) => b.score - a.score);
 
 /* ---------- phases ---------- */
-const active = () => [...players.values()].filter(p => (p.connected || p.bot) && !p.temp);
+const roster = () => [...players.values()].filter(p => !p.temp && !p.retiring);
+const active = () => roster().filter(p => p.connected);
 const canStart = () => active().length >= 2;
+let waitingT = 0;
+const WAIT_S = 30; // long enough for a phone call or a locked screen
+
+// Never start a new round with an empty roster. Give dropped phones time to
+// reclaim their current round before returning the room to the lobby.
+function waitingForPlayers(dt) {
+  const playing = [...players.values()].filter(p => !p.temp && !p.spectator);
+  const here = playing.filter(p => p.connected);
+  if (here.length >= 2 && (here.some(p => !p.bot) || playing.every(p => p.bot))) {
+    if (waitingT) { waitingT = 0; hideBanner(); tick.last = null; broadcastState(); }
+    return false;
+  }
+  const previous = waitingT;
+  waitingT += dt;
+  if (!previous) { sizzle(0); broadcastState(); }
+  if (!previous || Math.floor(previous) !== Math.floor(waitingT)) {
+    if (waitingT >= WAIT_S) toLobby();
+    else banner('Game paused', `Waiting for players to reconnect · Lobby in ${WAIT_S - Math.floor(waitingT)}s`);
+  }
+  return true;
+}
 
 let autoTimer = null;
 function maybeAutoStart() {
@@ -215,7 +298,12 @@ function maybeAutoStart() {
   }
 }
 
-function setPhase(p) { phase = p; phaseT = 0; broadcastState(); renderLobby(); renderScore(); renderHud(); }
+function setPhase(p) {
+  $('#result').hidden = p !== 'matchEnd';
+  $('#tools').inert = p === 'matchEnd' || !$('#gate').hidden;
+  $('#home').hidden = !solo && p !== 'lobby';
+  practice?.phase(p);
+  phase = p; phaseT = 0; broadcastState(); renderLobby(); renderScore(); renderHud(); }
 
 function setPicked(id) {
   if (!(id === 'shuffle' || ORDER.includes(id)) || !(phase === 'lobby' || phase === 'matchEnd')) return;
@@ -223,19 +311,27 @@ function setPicked(id) {
   if (phase === 'lobby') previewPick();
   renderLobby(); broadcastState();
 }
-const purgeTemps = () => { for (const p of [...players.values()]) if (p.temp) players.delete(p.pid); };
+const purgeTemps = () => { for (const p of players.values()) if (p.temp || p.retiring) players.delete(p.pid); };
 
 function startMatch() {
-  clearTimeout(autoTimer); confetti.length = 0;
+  if (!canStart()) return toLobby();
+  clearTimeout(autoTimer); confetti.length = 0; parts.length = 0; hideBanner();
   for (const p of players.values()) { p.score = 0; p.spectator = false; }
-  round = 0; lastWinners = []; lastGame = null;
+  result = undefined;
+  round = 0; lastWinners = []; lastGame = null; deck = [];
   nextRound();
 }
 function nextRound() {
   purgeTemps();
+  if (!canStart()) return toLobby();
   round++; playT = 0; roundKey++;
-  if (picked === 'shuffle') { const pool = ORDER.filter(id => GAMES[id] !== lastGame); game = GAMES[pool[Math.floor(Math.random() * pool.length)]]; }
-  else game = GAMES[picked];
+  if (picked === 'shuffle') {
+    if (!deck.length) {
+      deck = shuffled(ORDER);
+      if (deck[0] === lastGame?.id) deck.push(deck.shift());
+    }
+    game = GAMES[deck.shift()];
+  } else game = GAMES[picked];
   introT = game !== lastGame ? INTRO : 0; lastGame = game; // explain the rules whenever the game changes
   const need = game.fill ? game.fill(active().length) : 0;
   for (let i = 0; i < need; i++) addBot(true); // fill-in bots: gone after the round, can't win the match
@@ -244,30 +340,42 @@ function nextRound() {
   for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, tint: null, crumbs: 0 });
   G = game.setup(api, list) || {};
   el.lobby.classList.add('away');
+  el.lobby.inert = true;
   tick.last = null;
   setPhase('countdown');
 }
 function endRound(winners) {
-  const real = winners.filter(p => !p.temp);
+  winners = winners.filter(p => p.connected);
+  const real = winners.filter(p => !p.temp && !p.retiring);
   for (const w of real) w.score++;
   const champs = [...players.values()].filter(p => p.score >= target);
   const label = game.winLabel?.(api) || names(winners.map(p => p.name));
   lastWinners = (champs.length ? champs : winners).map(p => p.name);
-  if (champs.length) sfx.champion(); else sfx.win();
+  if (champs.length) {
+    result = standings(roster().map(p => ({name:p.name, color:COLORS[p.ci].c, score:p.score, spectator:p.spectator})), picked === 'shuffle' ? 'Shuffle' : game.name, round);
+    sfx.champion();
+  } else sfx.win();
   setPhase(champs.length ? 'matchEnd' : 'roundEnd');
-  if (champs.length) party();
-  if (champs.length) banner(`${names(champs.map(p => p.name))} win${champs.length > 1 ? '' : 's'}!`, 'Top of the board. Rematch?', true);
+  if (champs.length) {
+    hideBanner();
+    party();
+    showPodium($('#result'), result, solo, startMatch, toLobby);
+  }
   else if (winners.length) banner(label, `take${winners.length > 1 && !game.winLabel ? '' : 's'} round ${round}${real.length === 1 ? ` · ${real[0].score}/${target}` : ''}`);
   else banner(game.nobody || 'Scrambled!', 'Nobody takes that one');
 }
 function toLobby() {
+  result = undefined;
+  waitingT = 0;
   purgeTemps();
   phase = 'lobby'; roundKey++; confetti.length = 0;
   for (const p of players.values()) { p.ready = p.bot; p.spectator = false; }
   previewPick();
   hideBanner();
   el.lobby.classList.remove('away');
+  el.lobby.inert = !$('#gate').hidden;
   setPhase('lobby');
+  $('#games .on')?.focus?.({ preventScroll: true });
 }
 function spawnLobby(p) {
   const a = Math.random() * Math.PI * 2, d = Math.random() * R0 * 0.5;
@@ -277,6 +385,7 @@ function spawnLobby(p) {
 /* ---------- physics ---------- */
 const eggsNow = () => [...players.values()].filter(p => p.alive && p.fall < 0);
 function inputOf(p, now) {
+  if (solo && !p.bot) return practice.input();
   if (p.bot) {
     if (phase === 'lobby') return lobbyBot(p);
     // Bots are there to fill seats, not to win: they react a beat late and push less hard than a person can.
@@ -291,8 +400,11 @@ function tryDash(p) {
   if (!(phase === 'lobby' || (phase === 'play' && game.controls === 'roll')) || !p.alive || p.fall >= 0 || p.cd > 0) return;
   const i = p.bot ? (p.lastIn || ZERO) : inputOf(p, performance.now());
   let dx = i.x, dy = i.y, l = Math.hypot(dx, dy);
-  if (l < 0.2) { dx = p.vx; dy = p.vy; l = Math.hypot(dx, dy); }
-  if (l < 1) { dx = -p.x; dy = -p.y; l = Math.hypot(dx, dy) || 1; }
+  if (l < 0.2) {
+    dx = p.vx; dy = p.vy; l = Math.hypot(dx, dy);
+    if (l < 1) { dx = -p.x; dy = -p.y; l = Math.hypot(dx, dy); }
+    if (!l) { dx = 0; dy = -1; l = 1; }
+  }
   p.vx += dx / l * DASH_V; p.vy += dy / l * DASH_V;
   p.dashT = DASH_T; p.cd = p.bot && phase === 'play' ? BOT_DASH_CD : DASH_CD;
   sfx.dash();
@@ -315,6 +427,7 @@ function wallRect(eggs, hw, hh) {
 }
 
 function step(dt) {
+  if ((phase === 'countdown' || phase === 'play') && waitingForPlayers(dt)) return;
   if (phase === 'lobby' && picked === 'shuffle') { pvT += dt; if (pvT > 4) preview(ORDER[(ORDER.indexOf(pv.id) + 1) % ORDER.length]); } // Shuffle flicks through the games
   const now = performance.now(), gm = cur();
   const moving = phase === 'play' || phase === 'lobby';
@@ -365,10 +478,10 @@ function step(dt) {
   // phase clock
   phaseT += dt;
   if (phase === 'countdown') {
-    if (phaseT < introT) { if (tick.last !== 'intro') { tick.last = 'intro'; banner(game.name, game.blurb); sfx.join(); } }
+    if (phaseT < introT) { if (tick.last !== 'intro') { tick.last = 'intro'; banner(game.name, practice?.intro || game.blurb); sfx.join(); } }
     else {
       const n = 3 - Math.floor(phaseT - introT);
-      if (n !== tick.last) { tick.last = n; if (n > 0) { banner(n, game.tip); sfx.beep(false); } }
+      if (n !== tick.last) { tick.last = n; if (n > 0) { banner(n, practice?.tip || game.tip); sfx.beep(false); } }
       if (phaseT - introT >= 3) { tick.last = null; banner('Go!'); sfx.beep(true); setTimeout(() => phase === 'play' && el.banner.textContent === 'Go!' && hideBanner(), 600); setPhase('play'); }
     }
   } else if (phase === 'play') {
@@ -390,31 +503,35 @@ function knockOut(p) {
 }
 function puff(x, y, c, sp) { if (REDUCED) return; const a = Math.random() * 7, v = sp * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.5, t0: 0.5, c, r: 3 + Math.random() * 4 }); }
 function bubble(R) { if (REDUCED) return; const a = Math.random() * 7, d = Math.sqrt(Math.random()) * R * 0.95; parts.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, t: 0.8, t0: 0.8, c: 'oil', r: 2 + Math.random() * 4 }); }
-function flash(big, small, ms = 1200) { banner(big, small); const key = roundKey; setTimeout(() => { if (key === roundKey && phase === 'play') hideBanner(); }, ms); }
+function flash(big, small, ms = 1200) { banner(big, small); const key = roundKey; setTimeout(() => { if (key === roundKey && phase === 'play' && !waitingT) hideBanner(); }, ms); }
 
 // What a game module is allowed to touch.
 const api = {
   EGG_R, players, sfx, puff, bubble, knockOut, tryDash, wallCircle, wallRect, flash,
-  eggs: eggsNow, sync: broadcastState,
+  eggs: eggsNow, sync() { broadcastState(); renderHud(); },
   send: (p, m) => { if (!p.bot) net.send(p.pid, m); },
   shake: k => { if (!REDUCED) shake = Math.max(shake, k); },
   shakeOf: p => (!p.connected || performance.now() - p.in.t > STALE_MS) ? 0 : p.in.s,
-  get G() { return G; }, get phase() { return phase; }, get playT() { return playT; },
+  solo, get G() { return G; }, get phase() { return phase; }, get playT() { return playT; },
 };
 
 /* ---------- rendering ---------- */
 let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, s: 1 }, lastDraw = -1e9;
-function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+function resize() { lastDraw = -1e9; dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
 addEventListener('resize', resize); resize();
 
 function draw(t) {
   const gm = cur(), view = typeof gm.view === 'function' ? gm.view(api) : gm.view, R = gm.eggR || EGG_R;
   const lobbyOpen = phase === 'lobby' && !el.lobby.classList.contains('away');
-  const narrow = W < 760;
-  const vw = lobbyOpen && !narrow ? W - Math.min(420, W * 0.4) : W;
-  const vh = lobbyOpen && narrow ? H * 0.44 : H;
+  const narrow = W <= 760;
+  const vw = lobbyOpen && !narrow ? W - el.lobby.offsetWidth : W;
+  const vh = solo ? H - 100 : lobbyOpen && narrow ? H - el.lobby.offsetHeight : H;
   const top = phase === 'lobby' ? 0 : topEl.offsetHeight + 18; // room for the score chips and the game's own counter
-  const want = { x: vw / 2, y: (vh + top) / 2, s: Math.min(vw / (view.w * 2), (vh - top) / (view.h * 2)) };
+  // Portrait solo uses the same course and physics, projected toward the top.
+  const vertical = solo && gm.id === 'chef' && vh - top > vw;
+  const bounds = vertical ? { w:330, h:760 } : view;
+  const scale = Math.min(vw / (bounds.w * 2), Math.max(1,vh - top) / (bounds.h * 2));
+  const want = { x: vw / 2, y: (vh + top) / 2 + (vertical ? 110 * scale : 0), s:scale };
   const ease = t - lastDraw > 400 ? 1 : 0.08; lastDraw = t; // coming back from a hidden tab: jump straight there
   cam.x += (want.x - cam.x) * ease; cam.y += (want.y - cam.y) * ease; cam.s += (want.s - cam.s) * ease;
 
@@ -423,13 +540,16 @@ function draw(t) {
   const sh = shake > 0.3 ? [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake] : [0, 0];
   g.translate(cam.x + sh[0], cam.y + sh[1]); g.scale(cam.s, cam.s);
 
-  gm.draw(api, g, t);
+  gm.draw(api, g, t, vertical);
+  if (vertical) { g.save(); g.rotate(-Math.PI/2); }
 
   for (const q of parts) { // oil bubbles & sparks
     const k = q.t / q.t0;
     if (q.c === 'oil') { g.strokeStyle = `rgba(255,235,190,${0.35 * k})`; g.lineWidth = 1.5; g.beginPath(); g.arc(q.x, q.y, q.r * (1.6 - k), 0, 7); g.stroke(); }
     else { g.fillStyle = q.c; g.globalAlpha = k; g.beginPath(); g.arc(q.x, q.y, q.r * k + 1, 0, 7); g.fill(); g.globalAlpha = 1; }
   }
+
+  if (vertical) g.restore();
 
   // eggs, back to front
   const list = [...players.values()].filter(p => p.alive || p.fall >= 0).sort((a, b) => a.y - b.y);
@@ -444,20 +564,23 @@ function draw(t) {
     if (!p.connected && !p.bot) alpha *= 0.45;
     g.globalAlpha = alpha;
     const sp = Math.hypot(p.vx, p.vy);
-    drawEgg(g, p.x, p.y, r, c, { mood, look: p.look, blink: p.blink > 0, squash: Math.min(0.12, sp / 5000) + (p.hitT > 0 ? 0.1 : 0), cracked: p.cracked ? 1 : 0 });
+    const x = vertical ? p.y : p.x, y = vertical ? -p.x : p.y;
+    drawEgg(g, x, y, r, c, { mood, look: vertical ? [p.look[1],-p.look[0]] : p.look, blink: p.blink > 0, squash: Math.min(0.12, sp / 5000) + (p.hitT > 0 ? 0.1 : 0), cracked: p.cracked ? 1 : 0 });
     g.globalAlpha = 1;
     if (p.fall < 0) {
-      g.font = '700 22px "Chakra Petch", system-ui'; g.textAlign = 'center';
+      g.font = '700 22px Nunito, system-ui'; g.textAlign = 'center';
       const label = (!p.connected && !p.bot ? '⚠ ' : '') + p.name;
-      const w = g.measureText(label).width + 18;
-      const side = gm.labelSide, lx = side ? p.x + r + 16 + w / 2 : p.x, ly = side ? p.y - 12 : p.y - r - 52; // racing lanes: name beside the egg
+      const w = Math.min(vertical ? 135 : 240, g.measureText(label).width + 18);
+      const side = gm.labelSide && !vertical;
+      const lx = side ? x + (x > 300 ? -1 : 1) * (r + 16 + w / 2) : x;
+      const ly = side ? y - 12 : gm.labelUnder?.(api, p) ? y + r + 10 : y - r - 52; // a game can hang the name under an egg that sits at the top edge
       g.fillStyle = 'rgba(20,15,12,.8)'; roundRect(lx - w / 2, ly, w, 30, 15); g.fill();
-      g.fillStyle = (phase !== 'lobby' && gm.labelColor?.(api, p)) || c; g.fillText(label, lx, ly + 22);
+      g.fillStyle = (phase !== 'lobby' && gm.labelColor?.(api, p)) || c; g.fillText(label, lx, ly + 22, w - 14);
       if (leader && leader === p && p.score > 0) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', side ? lx + w / 2 + 20 : p.x, side ? ly + 25 : p.y - r - 58); }
       if (p.cd > 0 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - p.cd / DASH_CD)); g.stroke(); }
     }
   }
-  gm.drawTop?.(api, g, t);
+  gm.drawTop?.(api, g, t, vertical);
   if (confetti.length) { // match won: it rains
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (let i = confetti.length - 1; i >= 0; i--) {
@@ -469,43 +592,62 @@ function draw(t) {
 }
 function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
 
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, lastHud = 0, previousHud;
 function frame(t) {
+  if (document.hidden) { last = t; requestAnimationFrame(frame); return; }
   acc += Math.min(0.1, (t - last) / 1000); last = t; // a background tab can't make physics explode
   while (acc >= STEP) { step(STEP); acc -= STEP; }
+  if (phase === 'play' && t - lastHud >= 100) { renderHud(); lastHud = t; }
   draw(t);
   requestAnimationFrame(frame);
 }
 
+document.addEventListener?.('visibilitychange', () => {
+  last = performance.now(); acc = 0;
+  for (const p of players.values()) p.in = ZERO;
+  if (document.hidden) sizzle(0);
+  broadcastState();
+});
+
 /* ---------- ui ---------- */
 function renderLobby() {
-  const ps = [...players.values()].filter(p => !p.temp), open = MAX_PLAYERS - ps.length;
+  const ps = roster(), open = MAX_PLAYERS - ps.length;
+  if (ps.length !== previousSize) inviteOpen = !ps.length;
+  previousSize = ps.length;
+  updateInvite();
   el.list.innerHTML = ps.map((p, i) => `<li><span class="tag">P${i + 1}</span><span class="dot" style="background:${COLORS[p.ci].c}"></span><span class="name">${esc(p.name)}</span>
     ${p.bot ? `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="st ${!p.connected ? 'off' : p.ready ? 'ok' : ''}">${!p.connected ? 'Lost' : p.ready ? 'Ready' : 'Joined'}</span>${p.connected ? '' : `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>`}`}</li>`).join('')
     + (open ? `<li class="open">${ps.length ? `Room for ${open} more` : 'Scan the code with a phone to join'}</li>` : '');
   el.count.textContent = `${ps.length}/${MAX_PLAYERS}`;
   if (targetAuto && phase === 'lobby') { target = active().length >= 6 ? 2 : 3; el.target.textContent = `First to ${target}`; }
-  el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}" class="${id === picked ? 'on' : ''}" aria-pressed="${id === picked}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
-  el.blurb.textContent = picked === 'shuffle' ? 'A different game every round. Keeps everyone guessing.' : GAMES[picked].blurb;
+  if (!el.games.firstChild) el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
+  for (const button of document.querySelectorAll('#games button')) {
+    const selected = button.dataset.g === picked;
+    button.classList.toggle('on', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  el.blurb.textContent = picked === 'shuffle' ? 'Play all eight games in random order before any repeats.' : GAMES[picked].blurb;
   const n = active().length;
   el.start.disabled = n < 2;
   el.bot.disabled = players.size >= MAX_PLAYERS;
   el.hint.textContent = n === 1 ? 'One more player needed. Invite a friend or add a bot.' : '';
 }
 function renderScore() {
-  el.score.hidden = phase === 'lobby';
+  el.score.hidden = phase === 'lobby' || phase === 'matchEnd';
   el.score.innerHTML = [...players.values()].filter(p => !p.temp && (!p.spectator || p.score)).map(p => `<div class="chip ${p.alive && p.fall < 0 ? '' : 'out'}" style="--c:${colorOf(p)}"><i></i>${esc(p.name)}<span class="pips">${Array.from({ length: target }, (_, i) => `<b class="${i < p.score ? 'on' : ''}"></b>`).join('')}</span></div>`).join('');
 }
 function renderHud() {
   const h = phase === 'play' ? game.hud?.(api) : null;
-  el.hud.hidden = !h; if (h) el.hud.innerHTML = h; // game modules only put numbers and fixed text here
+  el.hud.hidden = !h;
+  if (h && h !== previousHud) el.hud.innerHTML = h; // game modules only put numbers and fixed text here
+  previousHud = h;
+  practice?.update(api);
 }
-function banner(big, small = '', buttons = false) {
+function banner(big, small = '') {
   el.banner.hidden = false;
-  el.banner.innerHTML = `${esc(big)}${small ? `<small>${esc(small)}</small>` : ''}${buttons ? '<div class="btns"><button class="go" id="again">Rematch</button><button class="ghost" id="tolobby">Change game</button></div>' : ''}`;
+  el.banner.innerHTML = `${esc(big)}${small ? `<small>${esc(small)}</small>` : ''}`;
   el.banner.classList.toggle('long', String(big).length > 12);
   el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = '';
-  if (buttons) { $('#again').onclick = startMatch; $('#tolobby').onclick = toLobby; }
 }
 const hideBanner = () => { el.banner.hidden = true; };
 function toast(s) { el.toast.textContent = s; el.toast.hidden = false; }
@@ -516,21 +658,68 @@ el.list.onclick = e => { const id = e.target.dataset?.kick; if (id) { players.de
 el.games.onclick = e => { const id = e.target.closest('[data-g]')?.dataset.g; if (id) setPicked(id); };
 el.target.onclick = () => { targetAuto = false; target = target === 1 ? 2 : target === 2 ? 3 : target === 3 ? 5 : 1; el.target.textContent = `First to ${target}`; broadcastState(); };
 el.start.onclick = () => canStart() && startMatch();
-const muteIcon = () => { el.mute.textContent = '♪'; el.mute.style.opacity = isMuted() ? 0.4 : 1; el.mute.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Mute sound'); };
+const muteIcon = () => { el.mute.innerHTML = icon(isMuted() ? 'muted' : 'volume'); el.mute.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Mute sound'); };
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(); };
 muteIcon();
 $('#fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} };
 addEventListener('keydown', e => { if (e.key === 'm') el.mute.click(); if (e.key === 'f') $('#fs').click(); });
 addEventListener('pointerdown', unlockAudio);
+addEventListener('keydown', unlockAudio);
 
-$('#open').onclick = () => { unlockAudio(); keepAwake(); $('#gate').hidden = true; };
-if (new URLSearchParams(location.search).has('nogate')) $('#gate').hidden = true;
+function dismissGate() {
+  $('#gate').hidden = true;
+  updateInvite();
+  el.lobby.inert = false;
+  $('#tools').inert = false;
+  $('#games .on')?.focus?.({ preventScroll: true });
+}
+$('#open').onclick = () => { unlockAudio(); keepAwake(); dismissGate(); };
 
-$('#lineup').innerHTML = ORDER.map(id => `<li><i>${sprite(id)}</i>${esc(GAMES[id].name)}</li>`).join('');
+paintIcons();
 paintSprites();
-openRoom();
-previewPick();
-renderLobby();
+if (solo) {
+  picked = ORDER.includes(params.get('game')) ? params.get('game') : 'chef';
+  target = 1; targetAuto = false;
+  net = { send() {} };
+  const player = newPlayer('solo', 'You', false, 3);
+  players.set('solo', player);
+  addBot();
+  if (!['tennis','butter','curling'].includes(picked)) addBot();
+  practice = soloControls(GAMES[picked], player, hard => {
+    if (phase !== 'play' || document.hidden) return;
+    if (!player.alive || player.fall >= 0) { startMatch(); return; }
+    if (game.controls === 'roll') tryDash(player);
+    else game.onSwing?.(api, player, hard ? .92 : .5, false);
+    renderHud();
+  }, unlockAudio);
+  dismissGate();
+  startMatch();
+} else {
+  openRoom();
+  previewPick();
+  renderLobby();
+  if (params.has('play') || params.has('nogate')) {
+    // A fresh document may need a gesture before the TV can play audio.
+    if (!isMuted()) {
+      const prompt = $('#enableAudio');
+      prompt.hidden = false;
+      const dismiss = () => {
+        prompt.hidden = true;
+        removeEventListener('click', dismiss);
+        removeEventListener('keydown', dismiss);
+      };
+      addEventListener('click', dismiss);
+      addEventListener('keydown', dismiss);
+      prompt.onclick = () => { unlockAudio(); sfx.join(); };
+    }
+    dismissGate();
+    keepAwake();
+  } else {
+    $('#marquee').innerHTML = marquee();
+    $('#lineup').innerHTML = ORDER.map(id => `<li><i>${sprite(id)}</i>${esc(GAMES[id].name)}</li>`).join('');
+    $('#open').focus();
+  }
+}
 requestAnimationFrame(frame);
 // for automated tests
 window.__game = { players, api, GAMES, get phase() { return phase; }, get game() { return game; }, get G() { return G; }, setPicked, startMatch, toLobby, addBot,

@@ -1,0 +1,88 @@
+html { scroll-behavior:smooth }
+body {
+  background:
+    radial-gradient(ellipse 55% 62% at 70% 23%, #47218c70, transparent),
+    radial-gradient(ellipse 80% 40% at 30% 0%, #34226769,transparent),#191333;
+  min-height:100vh; overflow-x:hidden
+}
+header,main,footer { width:min(87%,1240px); margin:auto }
+header,nav,.actions,.heading,.arrows,footer,.solo { display:flex; align-items:center }
+header,footer,.heading { justify-content:space-between }
+header { padding:26px 0 12px; position:relative; z-index:1 }
+nav { gap:30px; font-weight:900; font-size:17px }
+nav a,.solo { text-decoration:none }
+nav a:hover,.plain:hover { color:var(--yolk) }
+.plain { padding:0; min-height:0; background:none; box-shadow:none; color:inherit; font:inherit; gap:7px }
+.round { width:44px; min-height:44px; padding:0; border-radius:50%; color:var(--cream); box-shadow:inset 0 0 0 2px #ffffff27; background:#ffffff09 }
+.round:hover { background:#65519a70 }
+.hero { display:grid; align-items:center; grid-template-columns:47% 53%; min-height:min(42vw,606px); padding:28px 0 44px; position:relative }
+.pitch { position:relative; z-index:1 }
+h1 { font-size:clamp(56px,6.88vw,99px); letter-spacing:-.024em; line-height:.99; text-shadow:0 .062em #8061c5,0 .1em #110b28; transform:rotate(-2.6deg); transform-origin:left bottom }
+h1 span { color:var(--yolk); text-shadow:0 .06em #f38828,0 .105em #a63458,0 .14em #130c2c }
+.pitch p { margin:30px 0 26px; max-width:23em; font-size:clamp(17px,1.48vw,22px); line-height:1.45; color:#e0d9f2 }
+.actions { gap:14px }
+.actions .btn { min-height:clamp(58px,4.8vw,72px); padding:13px clamp(15px,1.7vw,26px) 17px; font-size:clamp(16px,1.45vw,22px); border-radius:18px }
+.actions .ghost { background:#413078; box-shadow:inset 0 3px #6950a6,inset 0 -5px #302158 }
+.solo { color:#cfc0fa; gap:9px; margin-top:19px; width:fit-content; font-size:16px; font-weight:900 }
+.solo:hover { color:var(--cream) }
+.solo svg { width:23px; height:23px }
+#art { width:111%; margin-left:-5%; user-select:none; -webkit-tap-highlight-color:transparent }
+#art svg { display:block; width:100%; height:auto; overflow:visible }
+#art:hover { filter:none }
+.cast { animation:float 4s ease-in-out infinite; transform-box:fill-box; transform-origin:center }
+.left { animation-delay:-1.6s }
+.right { animation-delay:-2.6s }
+.toss .cast { animation:toss .65s ease-in-out, float 4s .65s ease-in-out infinite }
+.toss .left { animation-delay:.08s,.73s }
+.toss .right { animation-delay:.14s,.79s }
+@keyframes toss { 50% { transform:translateY(-16%) rotate(172deg) } 100% { transform:rotate(360deg) } }
+@keyframes float { 50% { transform:translateY(-7px) rotate(2deg) } }
+h2 { font-size:clamp(26px,2.45vw,36px); letter-spacing:-.025em }
+.arrows { gap:10px }
+.arrows .round { width:40px; min-height:40px }
+#games { display:grid; grid-auto-columns:calc((100% - 3 * var(--gap)) / 4); grid-auto-flow:column; --gap:clamp(15px,1.6vw,24px); gap:var(--gap); scroll-snap-type:x mandatory; scroll-behavior:smooth; overflow:auto; scrollbar-width:none; padding:18px 5px 20px; margin:0 -5px }
+#games::-webkit-scrollbar { display:none }
+#games button { scroll-snap-align:start; display:block; color:var(--cream); padding:0; overflow:hidden; background:#302453; border:2px solid #483771; border-radius:22px; box-shadow:0 6px #110c28 }
+#games button > svg { width:100%; height:auto; display:block }
+#games button span { display:flex; align-items:center; justify-content:space-between; padding:16px; font-size:clamp(16px,1.42vw,21px); text-align:left }
+#games span svg { width:18px; color:var(--dim) }
+#games button:is(:hover,:focus-visible) { transform:translateY(-4px); border-color:var(--cream); filter:none }
+footer { padding:32px 0; color:var(--dim); gap:14px; font-size:15px }
+dialog { padding:0; width:min(92vw,430px); max-height:90dvh; border-radius:26px; border:2px solid var(--line); background:var(--ink2); color:var(--cream); overflow:auto }
+dialog::backdrop { background:#0e082acc; backdrop-filter:blur(8px) }
+#close { position:absolute; right:12px; top:12px; background:var(--ink2) }
+#preview svg { display:block; width:100%; max-height:33vh }
+.info { padding:26px }
+.info .btn { margin-top:24px; width:100% }
+#rules p { margin:8px 0 14px; color:var(--dim) }
+#rules strong { color:var(--yolk) }
+ol { padding-left:1.3em; margin-bottom:0 }
+li { margin:16px 0 0; color:var(--dim) }
+li::marker { color:var(--yolk); font-family:var(--display) }
+li b { display:block; font-weight:900; color:var(--cream) }
+@media(max-width:1050px) {
+  header,main,footer { width:90% }
+  .hero { grid-template-columns:50% 50%; padding:55px 0 40px }
+  #games { grid-auto-columns:calc((100% - 2 * var(--gap)) / 3) }
+  .actions .btn { gap:6px; padding-inline:12px }
+}
+@media(max-width:780px) {
+  header { padding:16px 0 0 }
+  .logo { font-size:26px }
+  nav { gap:14px; font-size:15px }
+  nav a { display:none }
+  .round,.arrows .round { width:36px; min-height:36px }
+  .plain svg { width:18px }
+  .hero { display:flex; flex-direction:column-reverse; padding:6px 0 36px }
+  #art { width:min(84vw,410px); margin:0 0 10px }
+  .pitch { text-align:center; width:100% }
+  h1 { font-size:clamp(45px,12.4vw,72px); transform-origin:center }
+  .pitch p { margin:19px auto; max-width:23em; font-size:16px }
+  .actions { gap:10px; justify-content:center }
+  .actions .btn { padding:12px 7px 16px; flex:1; min-height:56px; max-width:205px; font-size:clamp(14px,3.9vw,18px) }
+  .solo { margin:14px auto 0 }
+  #games { grid-auto-columns:clamp(198px,60vw,280px) }
+  footer { font-size:13px; flex-wrap:wrap }
+}
+@media(max-width:370px) { nav .plain svg { display:none } nav { gap:8px } .logo { font-size:23px } }
+#practice { margin-top:12px }

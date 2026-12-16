@@ -14,8 +14,8 @@ A party game for 2–8 friends in one room. A TV or laptop shows the arena; ever
 ## How it connects
 - The host screen opens `host.html` and shows a 4-letter room code and a QR code.
 - Phones scan the QR code and open `play.html?room=CODE`.
-- Transport: WebRTC data channels through PeerJS. On home Wi-Fi the phone talks straight to the host over the LAN, with no game server in the path.
-- Inputs travel on an unordered, no-retransmit channel at 30 Hz, so a late packet never blocks a newer one. Events (join, dash, results) travel on a reliable channel.
+- Devices use PeerJS signaling to establish WebRTC data channels. Connections can be direct or relayed. The host runs the game in either case.
+- Inputs travel at about 30 Hz on an unordered channel. The host ignores older sequence numbers. Events and fallback inputs use a reliable channel.
 - The host runs physics at a fixed 60 Hz step, so play is fair at any screen refresh rate. The host is the only authority.
 - `?local=1` uses BroadcastChannel so the game can be tested in browser tabs on one machine.
 
@@ -31,9 +31,9 @@ iOS only shares motion data with HTTPS pages, and only after the player taps a p
 | Phone held at a different angle | Neutral tilt is captured at Ready, with a "Recalibrate" button; dead-zone 3°, full speed at 25° |
 | Phone rotated to landscape | Axes are remapped with `screen.orientation.angle` |
 | Screen dims or locks | Wake Lock on phones and the host, re-acquired when the tab comes back |
-| Phone refreshes or drops Wi-Fi | Player id is saved on the phone and the same egg is rejoined within 60 s; the egg freezes and shows a disconnected badge meanwhile |
+| Phone refreshes or drops Wi-Fi | Same-tab rejoin restores the egg when tab storage is available. A dropped egg stops steering and cannot earn points. A round that loses its minimum roster pauses for 30 s, then returns to the lobby. Lost seats expire after 60 s in the lobby or on the results screen. |
 | Input packets stop arriving | After 250 ms with no input the egg coasts to a stop and nothing is replayed |
-| Host tab hidden or host leaves | Game pauses; phones show "Waiting for the screen" and reconnect on their own |
+| Host tab hidden or host leaves | A hidden screen pauses play. Phones retry a lost connection. Closing or reloading the host ends the match. |
 | Late joiner mid-round | Joins the lobby list and plays from the next round |
 | 9th player | Told the room is full |
 | Empty or duplicate names | Auto-named ("Egg 3"); duplicates get a number |

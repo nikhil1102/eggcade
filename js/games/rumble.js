@@ -16,7 +16,12 @@ export default {
     if (Math.random() < 0.3) c.bubble(G.panR);
   },
   contain(c, eggs, playing) { if (!playing) c.wallCircle(eggs, R0); }, // lobby and countdown: the rim is a wall
-  over(c) { const a = c.eggs(); return a.length <= 1 ? a : null; }, // last egg wins at once, so it can't slip off afterwards
+  over(c) {
+    const a = c.eggs();
+    if (a.length <= 1) return a;
+    // Two motionless eggs can touch exactly on the final rim. Award a draw.
+    return c.playT >= 65 ? [] : null;
+  },
   draw(c, g, t) { drawPan(g, t, c.G.panR, c.phase === 'play' && c.G.panR < R0); },
   mood(c, p) { return c.phase === 'play' && Math.hypot(p.x, p.y) > c.G.panR - 70 ? 'scared' : null; },
   bot(c, p) {

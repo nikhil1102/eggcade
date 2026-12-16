@@ -1,2 +1,7 @@
 .superpowers/
 .DS_Store
+__pycache__/
+
+# launch film renders (rebuild with tools/launch/render.py)
+tools/launch/out/
+docs/launch/

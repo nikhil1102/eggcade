@@ -1,3 +1,4 @@
+import { shuffled } from '../shared.js';
 import { rr } from './pan.js';
 
 // Egg Curling. One at a time, each player slides their egg down the counter toward a plate.
@@ -11,7 +12,7 @@ const powAt = t => 0.5 - 0.5 * Math.cos(t * 3);
 const dist = p => Math.hypot(p.x - PX, p.y);
 const say = (G, x, y, text, color = '#fff6e6') => G.fx.push({ x, y, text, color, t: 0 });
 
-function bench(G) { G.order.slice(G.stage === 'bench' ? 0 : G.idx + 1).forEach((p, i) => { p.x = -HW + 50 + i * 84; p.y = -HH - 78; p.vx = p.vy = 0; }); }
+function bench(G) { G.order.slice(G.stage === 'bench' ? 0 : G.idx + 1).forEach((p, i) => { p.x = -HW + 75 + i * 148; p.y = -HH - 78; p.vx = p.vy = 0; }); }
 function next(c) {
   const G = c.G;
   G.idx++;
@@ -47,7 +48,7 @@ export default {
   tip: 'Swing to aim, swing again for power · or tap',
   view: { w: HW + 70, h: HH + 150 },
   setup(c, list) {
-    const order = [...list].sort(() => Math.random() - 0.5);
+    const order = c.solo ? [...list] : shuffled(list);
     const G = { order, idx: -1, stage: 'bench', t: 0, aim: 0, power: 0.5, cur: null, live: [], fx: [], best: null, done: null, rest: 0, bot: null };
     bench(G);
     return G;
@@ -97,11 +98,16 @@ export default {
   },
   contain(c, eggs) { if (c.phase === 'lobby') c.wallRect(eggs, HW, HH); }, // in the lobby eggs roll about on the counter
   over(c) { return c.G.done; },
+  labelUnder(c, p) { return p.y < -HH - 40; }, // eggs waiting on the shelf: keep their names clear of the scoreboard
   nobody: 'Nobody stayed on the counter!',
   hud(c) {
-    const G = c.G, left = G.order.length - G.idx - (G.stage === 'slide' || G.stage === 'score' ? 1 : 0);
-    const lead = G.live.slice().sort((a, b) => dist(a) - dist(b))[0];
-    return `${lead ? `Closest: ${String(lead.name).replace(/[<&]/g, '')}` : 'Egg Curling'}<small>${G.stage === 'score' ? 'Measuring…' : `${Math.max(0, left)} to throw`}</small>`;
+    const G = c.G;
+    if (G.stage === 'score') return 'Egg Curling<small>Measuring…</small>';
+    const upcoming = G.order.slice(G.idx + 1).filter(p => p.connected);
+    const aiming = G.stage === 'aim', choosing = aiming || G.stage === 'power';
+    const turn = choosing ? (aiming ? 'Aim' : 'Power') + ' · ' + Math.max(0, Math.ceil((aiming ? AIM_WAIT : POW_WAIT) - G.t)) + 's' : 'Egg Curling';
+    const next = upcoming[0]?.name.replace(/[<&]/g, '');
+    return `${G.cur?.bot && choosing ? 'Bot throwing' : turn}<small>${upcoming.length + Number(choosing)} to throw${next ? ' · Next ' + next : ''}</small>`;
   },
   status(c, p) {
     const G = c.G;
@@ -143,8 +149,8 @@ export default {
     const G = c.G, p = G.cur;
     g.textAlign = 'center';
     if (p && (G.stage === 'aim' || G.stage === 'power')) {
-      const word = G.stage === 'aim' ? 'SWING to aim' : 'SWING for power', y = p.y - R - 70;
-      g.font = '800 30px Unbounded, system-ui'; g.lineWidth = 8; g.strokeStyle = '#17120f'; g.strokeText(word, p.x + 40, y); g.fillStyle = '#ffc21a'; g.fillText(word, p.x + 40, y);
+      const word = p.bot ? 'Lining up…' : G.stage === 'aim' ? 'Lock aim' : 'Lock power', y = p.y - R - 70;
+      g.font = '800 30px Titan, system-ui'; g.lineWidth = 8; g.strokeStyle = '#17120f'; g.strokeText(word, p.x + 40, y); g.fillStyle = '#ffc21a'; g.fillText(word, p.x + 40, y);
       if (G.stage === 'power') { // power bar: the green band is the plate, the red end sends you off the far edge
         const w = 300, x = OX - 40, yb = HH - 44, v = powAt(G.t);
         g.fillStyle = '#15112b'; rr(g, x - 6, yb - 6, w + 12, 40, 14); g.fill();
@@ -155,13 +161,13 @@ export default {
       }
     }
     for (const f of G.fx) {
-      g.globalAlpha = Math.max(0, 1 - f.t / 1.4); g.font = '800 26px Unbounded, system-ui';
+      g.globalAlpha = Math.max(0, 1 - f.t / 1.4); g.font = '800 26px Titan, system-ui';
       g.lineWidth = 6; g.strokeStyle = '#17120f'; g.strokeText(f.text, f.x, f.y - f.t * 40); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - f.t * 40);
     }
     g.globalAlpha = 1;
     if (G.stage === 'score') {
       const text = G.best ? `${G.best.name} is closest!` : 'Nobody stayed on!';
-      g.font = '800 64px Unbounded, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(text, 0, -HH + 90); g.fillStyle = '#ffc21a'; g.fillText(text, 0, -HH + 90);
+      g.font = '800 64px Titan, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(text, 0, -HH + 90); g.fillStyle = '#ffc21a'; g.fillText(text, 0, -HH + 90);
     }
   },
 };

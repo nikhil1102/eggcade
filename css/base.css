@@ -1,36 +1,35 @@
-/* Eggcade: shared look. An arcade at night: deep indigo, cream type, marquee yellow, magenta and cyan neon. Smooth, not pixelated. */
+@font-face { font-family:Titan; src:url(../vendor/titan.woff2) format("woff2"); font-weight:400 900; font-display:swap }
+@font-face { font-family:Nunito; src:url(../vendor/nunito.woff2) format("woff2"); font-weight:200 1000; font-display:swap }
 :root {
-  --ink:#15112b; --ink2:#1c1740; --panel:#251e52; --line:#41378a;
-  --cream:#f3ecd8; --dim:#aaa2d6;
-  --yolk:#ffc21a; --pink:#ff3d8b; --cyan:#33e1ff; --mint:#3df2a0; --violet:#5b2bd1; --red:#ff5a4e;
-  --display:'Unbounded', system-ui, sans-serif;
-  --body:'Chakra Petch', system-ui, sans-serif;
+  --ink:#17102e; --ink2:#251a48; --panel:#34255f; --line:#54418c;
+  --cream:#fff8e9; --dim:#c5bde0; --yolk:#ffcf32; --pink:#ff619e;
+  --cyan:#6ee7ff; --mint:#64f1ab; --violet:#8151ed; --red:#ff6960;
+  --display:Titan,system-ui,sans-serif; --body:Nunito,system-ui,sans-serif;
 }
-[hidden] { display:none !important }
+[hidden]{ display:none !important }
 * { box-sizing:border-box; min-width:0 }
-html { background:var(--ink) }
+html { background:var(--ink); color-scheme:dark }
 body {
-  margin:0; color:var(--cream); font:500 17px/1.45 var(--body);
-  background:
-    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px) 0 0 / 44px 44px,
-    radial-gradient(110% 80% at 50% 0, #2c2468 0, var(--ink) 64%) fixed var(--ink);
+  margin:0; color:var(--cream); font:700 17px/1.45 var(--body);
+  background:radial-gradient(ellipse at 62% 30%, #35216b, transparent 68%), #191134;
 }
-@media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important } }
-p { margin:0 }
-
-/* the marquee */
-.logo { margin:0; display:flex; align-items:center; gap:.16em; font:800 clamp(32.2px, 3.3vw, 52.1px)/.82 var(--display); letter-spacing:-.01em; color:var(--yolk); text-shadow:.045em .045em 0 var(--pink), .09em .09em 0 var(--violet) }
-.logo i { display:block; height:1em; aspect-ratio:40/48; flex:none; filter:drop-shadow(.05em .05em 0 var(--violet)) }
-[data-px] svg { display:block; width:100%; height:100% }
-
-button, .btn {
-  font:800 16.1px/1 var(--display); letter-spacing:-.01em; border:0; padding:12px 18px; min-height:52px; cursor:pointer;
-  color:var(--ink); background:var(--yolk); border-radius:14px; box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);
-  text-decoration:none; display:inline-grid; place-items:center; text-align:center;
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important } }
+p,h1,h2,h3 { margin:0 }
+h1,h2,h3 { font-family:var(--display); font-weight:400 }
+a { color:inherit }
+.logo { display:inline-flex; align-items:center; gap:.18em; font:400 34px/1 var(--display); letter-spacing:-.018em; color:var(--cream); text-decoration:none }
+.logo img { width:1.32em; transform:rotate(-10deg) }
+.logo i,[data-px] svg { display:block; width:100%; height:100% }
+button,.btn {
+  font:400 17px/1.15 var(--display); border:0; padding:12px 18px; min-height:52px; cursor:pointer;
+  color:var(--ink); background:var(--yolk); border-radius:16px; box-shadow:inset 0 -5px #eb8e18,inset 0 3px #ffe37a;
+  text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:10px; text-align:center;
+  transition:filter .15s, transform .15s; touch-action:manipulation;
 }
-button:not(:disabled):active, .btn:active { transform:translateY(2px); box-shadow:inset 0 -2px 0 rgba(0,0,0,.22) }
-button:disabled { opacity:.35; cursor:default }
-button:focus-visible, .btn:focus-visible, select:focus-visible { outline:3px solid var(--cyan); outline-offset:3px }
-.ghost { background:var(--panel); color:var(--cream); box-shadow:inset 0 0 0 2px var(--line), inset 0 -6px 0 rgba(0,0,0,.28) }
+button svg,.btn svg { flex:none; width:1.35em; height:1.35em }
+@media (hover:hover) { button:not(:disabled):hover,.btn:hover { filter:brightness(1.12) } }
+button:not(:disabled):active,.btn:active { transform:translateY(2px); filter:brightness(.94) }
+button:disabled { opacity:.48; cursor:default }
+:focus-visible { outline:3px solid var(--cyan); outline-offset:4px }
+.ghost { background:var(--panel); color:var(--cream); box-shadow:inset 0 0 0 2px var(--line),inset 0 -5px rgba(0,0,0,.23) }
 .small { font-size:14px; color:var(--dim) }

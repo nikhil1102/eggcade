@@ -49,3 +49,23 @@ export const sprite = name => ICONS[name] || ICONS.egg;
 export function paintSprites(root = document) {
   for (const el of root.querySelectorAll('[data-px]')) if (!el.firstChild) el.innerHTML = sprite(el.dataset.px);
 }
+
+const paths = {
+  tv: '<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3"/>',
+  phone: '<rect x="5.5" y="1.5" width="13" height="21" rx="3"/><path d="M11 19h2"/>',
+  volume: '<path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6M19 5q6 7 0 14"/>',
+  muted: '<path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 1.5M12 17h.01"/>',
+  left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>',
+  close: '<path d="M6 6l12 12M6 18 18 6"/>',
+  play: '<path d="M6 4v16l14-8Z" fill="currentColor"/>',
+  gamepad: '<path d="M7 6h10q3 0 4 5l1 6c0 4-3 4-6-1H8c-3 5-6 5-6 1l1-6q1-5 4-5Z"/><path d="M6 11h4M8 9v4M15 12h.1M18 10h.1"/>',
+  expand: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  scan: '<path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M4 12h16"/>',
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+  share: '<path d="M12 15V3m-5 5 5-5 5 5M6 11H4v10h16V11h-2"/>'
+};
+export const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+export function paintIcons() {
+  for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+}

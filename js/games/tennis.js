@@ -1,3 +1,4 @@
+import { shuffled } from '../shared.js';
 import { rr, dress } from './pan.js';
 
 // Tomato Tennis. Two teams rally a cherry tomato over the net. Eggs run to the ball by themselves;
@@ -24,6 +25,14 @@ function ballAt(b) {
   else if (u < BOUNCE) { const v = u / BOUNCE; h = (150 - 70 * b.power) * 4 * v * (1 - v) + 30 * (1 - v); }
   else h = 60 * Math.sin(Math.PI * Math.min((u - BOUNCE) / (1 - BOUNCE), 1.25) * 0.8);
   return { x, y, h: Math.max(0, h), u };
+}
+
+// Notify the receiver at both edges of the actionable window. The regular
+// 400ms phone refresh can otherwise miss nearly the entire cue.
+function ready(G) {
+  if (G.phase === 'serve') return G.t > 0.35;
+  if (!G.hitter || G.phase !== 'fly' || G.hitter.lock > 0) return false;
+  return Math.abs(G.ball.t - G.ball.T) <= G.window * 0.8;
 }
 
 function startServe(c) {
@@ -85,14 +94,14 @@ function swing(c, p, power, motion) {
   const raw = b.t - (motion ? 0.06 : 0) - b.T;            // negative = early. A motion swing is felt a moment after it starts.
   const d = p.bot ? raw : raw - 0.7 * (p.tOff || 0);      // each player's steady lag (TV delay, Wi-Fi) is learned and taken out
   if (d < -G.window) { // far too early: a whiff, and a short wait before the next try, so flailing doesn't pay
-    p.lock = 0.7; b.whiff = true; c.sfx.whoosh(); say(G, p.x, p.y - 70, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
+    p.lock = 0.7; b.whiff = true; c.sfx.whoosh(); say(G, p.x, p.y - 112, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
     return;
   }
   if (d > G.window) return; // too late; the miss is called when the ball has gone past
   if (!p.bot) p.tOff = clamp((p.tOff || 0) + (raw - (p.tOff || 0)) * 0.2, -0.06, 0.2);
   const q = 1 - Math.abs(d) / G.window;
   const word = q > 0.8 ? 'PERFECT!' : q > 0.45 ? 'Good' : d < 0 ? 'Early' : 'Late';
-  say(G, b.to.x, b.to.y - 80, word, q > 0.8 ? '#ffc21a' : '#fff6e6', q > 0.8 ? 32 : 22);
+  say(G, b.to.x, b.to.y - 112, word, q > 0.8 ? '#ffc21a' : '#fff6e6', q > 0.8 ? 32 : 22);
   tell(c, p, word, q > 0.8 ? [30, 30, 60] : 25);
   launch(c, p, q, power, false, d < 0);
 }
@@ -121,7 +130,7 @@ export default {
   view: { w: HW + 110, h: HH + 90 },
   fill: n => n % 2, // a bot evens out the teams
   setup(c, list) {
-    const mix = [...list].sort(() => Math.random() - 0.5), teams = [[], []];
+    const mix = c.solo ? [...list] : shuffled(list), teams = [[], []];
     mix.forEach((p, i) => { p.team = i % 2; teams[p.team].push(p); });
     dress(mix);
     for (const t of [0, 1]) teams[t].forEach((p, j) => {
@@ -129,7 +138,7 @@ export default {
       p.hx = side(t) * (330 + (j % 2) * 90); p.hy = (j - (m - 1) / 2) * Math.min(170, (HH * 2 - 120) / m);
       p.x = p.hx; p.y = p.hy; p.swingT = 0; p.lock = 0;
     });
-    const G = { teams, rot: [0, 0], score: [0, 0], phase: 'serve', t: 0, serveTeam: Math.random() < 0.5 ? 0 : 1, hitter: null, ball: null,
+    const G = { teams, rot: [0, 0], score: [0, 0], phase: 'serve', t: 0, win:c.solo ? 3 : WIN, serveTeam: c.solo || Math.random() < 0.5 ? 0 : 1, hitter: null, ball: null,
       rally: 0, splats: [], fx: [], call: null, slow: 0, done: null, window: WINDOW, stretch: 0, botAt: 1.2, botPow: 0.6 };
     G.hitter = nextUp(G, G.serveTeam);
     return G;
@@ -153,6 +162,7 @@ export default {
       p.look = [lx / ll, ly / ll];
       p.swingT = Math.max(0, (p.swingT || 0) - dt); p.lock = Math.max(0, (p.lock || 0) - dt);
     }
+    const wasReady = ready(G);
     if (G.phase === 'serve') {
       G.t += dt;
       const h = G.hitter, gone = !usable(h) || (!h.bot && !h.connected);
@@ -169,8 +179,9 @@ export default {
       } else if (pos.u >= 1) point(c, 1 - b.by.team, b.kind === 'out' ? 'OUT!' : 'NET!', b.to.x, b.to.y, `${b.by.name} ${b.why}`);
     } else { // a point was just scored
       G.t += dt;
-      if (G.t > 1.5) { const w = G.score[0] >= WIN ? 0 : G.score[1] >= WIN ? 1 : null; if (w != null) G.done = w; else startServe(c); }
+      if (G.t > 1.5) { const w = G.score[0] >= G.win ? 0 : G.score[1] >= G.win ? 1 : null; if (w != null) G.done = w; else startServe(c); }
     }
+    if (wasReady !== ready(G) && G.hitter && !G.hitter.bot) c.sync();
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
@@ -178,13 +189,15 @@ export default {
   labelColor(c, p) { return TEAMS[p.team]?.c; },
   mood(c, p) { const G = c.G; return G.phase === 'fly' && G.hitter === p ? 'dash' : G.phase === 'dead' && p.team === 1 - G.serveTeam ? null : null; },
   hud(c) {
-    const G = c.G, mp = Math.max(...G.score) === WIN - 1 && G.score[0] !== G.score[1];
-    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.rally >= 4 ? `Rally ${G.rally}` : mp ? 'Match point!' : `First to ${WIN}`}</small>`;
+    const G = c.G, mp = Math.max(...G.score) === G.win - 1 && G.score[0] !== G.score[1];
+    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.rally >= 4 ? `Rally ${G.rally}` : mp ? 'Match point!' : `First to ${G.win}`}</small>`;
   },
   status(c, p) {
     const G = c.G, status = `${TEAMS[p.team]?.name || ''} · ${G.score[0]}–${G.score[1]}`;
-    if (G.phase === 'serve' && G.hitter === p) return { status, big: 'Swing to serve!', hot: true };
-    if (G.phase === 'fly' && G.hitter === p) return { status, big: 'YOUR BALL!', hot: true };
+    if (G.hitter === p) {
+      if (!ready(G)) return { status, big: G.phase === 'serve' ? 'Your serve. Get ready…' : 'Your ball. Get ready…' };
+      return { status, big: G.phase === 'serve' ? 'Swing to serve!' : 'Swing now!', hot:true };
+    }
     if (G.phase === 'dead' && G.call) return { status, big: G.call.text };
     return { status, big: G.hitter ? `${G.hitter.name}'s ball` : 'Get ready…' };
   },
@@ -218,7 +231,7 @@ export default {
     }
     // the timing ring: it shrinks onto the target, and the target lights up while a swing will count
     if (G.phase === 'fly' && b.kind === 'in') {
-      const left = b.T - b.t, col = TEAMS[b.recv.team].c, now = Math.abs(left) <= G.window;
+      const left = b.T - b.t, col = TEAMS[b.recv.team].c, now = ready(G);
       g.fillStyle = now ? 'rgba(255,194,26,.4)' : 'rgba(255,246,230,.12)'; g.beginPath(); g.arc(b.to.x, b.to.y, 52, 0, 7); g.fill();
       g.strokeStyle = now ? '#ffc21a' : '#fff6e6'; g.lineWidth = now ? 10 : 6; g.stroke();
       if (left > 0) { g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(b.to.x, b.to.y, 52 + left * 190, 0, 7); g.stroke(); }
@@ -236,9 +249,9 @@ export default {
       drawPan(g, p.x + dir * (R + 8), p.y - 2, dir * (p.swingT > 0 ? -1.9 + k * 3.1 : 0.5), TEAMS[p.team]?.c || '#fff');
     }
     if (G.hitter && G.phase !== 'dead') { // one word over the hitter's head says what to do right now
-      const p = G.hitter, go = G.phase === 'serve' ? G.t > 0.35 : b && Math.abs(b.T - b.t) <= G.window;
-      const word = G.phase === 'serve' ? 'SERVE!' : go ? 'SWING!' : 'Wait…', y = p.y - R - 66 - (go ? Math.abs(Math.sin(t / 90)) * 10 : 0);
-      g.textAlign = 'center'; g.font = `800 ${go ? 44 : 24}px Unbounded, system-ui`; g.lineWidth = go ? 9 : 6; g.strokeStyle = '#17120f';
+      const p = G.hitter, go = ready(G);
+      const word = !go ? 'Wait…' : G.phase === 'serve' ? 'SERVE!' : 'SWING!', y = p.y - R - 66 - (go ? Math.abs(Math.sin(t / 90)) * 10 : 0);
+      g.textAlign = 'center'; g.font = `800 ${go ? 44 : 24}px Titan, system-ui`; g.lineWidth = go ? 9 : 6; g.strokeStyle = '#17120f';
       g.strokeText(word, p.x, y); g.fillStyle = go ? '#ffc21a' : '#fff6e6'; g.fillText(word, p.x, y);
     }
     if (G.phase === 'serve' && G.hitter) { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 16), p.y - 44 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
@@ -254,15 +267,15 @@ export default {
     }
     g.textAlign = 'center';
     for (const f of G.fx) {
-      g.globalAlpha = 1 - f.t; g.font = `800 ${f.size}px Unbounded, system-ui`;
+      g.globalAlpha = 1 - f.t; g.font = `800 ${f.size}px Titan, system-ui`;
       g.lineWidth = 6; g.strokeStyle = '#17120f'; g.strokeText(f.text, f.x, f.y - f.t * 50); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - f.t * 50);
     }
     g.globalAlpha = 1;
     if (G.phase === 'dead' && G.call) {
       const s = Math.min(1, G.call.t * 6);
-      g.font = `800 ${Math.round(92 * (0.6 + 0.4 * s))}px Unbounded, system-ui`;
+      g.font = `800 ${Math.round(92 * (0.6 + 0.4 * s))}px Titan, system-ui`;
       g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(G.call.text, 0, 30); g.fillStyle = G.call.c; g.fillText(G.call.text, 0, 30);
-      if (G.call.why) { g.font = '700 34px "Chakra Petch", system-ui'; g.lineWidth = 8; g.strokeText(G.call.why, 0, 88); g.fillStyle = '#fff6e6'; g.fillText(G.call.why, 0, 88); }
+      if (G.call.why) { g.font = '700 34px Nunito, system-ui'; g.lineWidth = 8; g.strokeText(G.call.why, 0, 88); g.fillStyle = '#fff6e6'; g.fillText(G.call.why, 0, 88); }
     }
   },
 };

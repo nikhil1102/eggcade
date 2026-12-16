@@ -1,27 +1,34 @@
 import { joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
-import { paintSprites } from './icons.js';
+import { paintSprites, paintIcons } from './icons.js';
+import { setupCard } from './results.js';
+paintIcons();
 paintSprites();
 
 const $ = s => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
-const store = { get: (k, s = localStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = localStorage) => { try { s.setItem(k, v); } catch {} } };
+// Accessing the storage object itself can throw in privacy-restricted browsers.
+const store = {
+  get(k, storage = 'localStorage') { try { return window[storage].getItem(k); } catch { return null; } },
+  set(k, v, storage = 'localStorage') { try { window[storage].setItem(k, v); } catch {} }
+};
 
 /* ---------- identity: same tab keeps the same egg across refreshes ---------- */
-let pid = store.get('yolk-pid', sessionStorage);
-if (!pid) { pid = uid(); store.set('yolk-pid', pid, sessionStorage); }
+let pid = store.get('yolk-pid', 'sessionStorage');
+if (!pid) { pid = uid(); store.set('yolk-pid', pid, 'sessionStorage'); }
 
 const ui = { name: $('#name'), room: $('#room'), joinErr: $('#joinErr'), permErr: $('#permErr'), me: $('#me'), status: $('#status'),
   big: $('#big'), ring: $('#ring circle'), pad: $('#pad'), wait: $('#wait'), waitText: $('#waitText'), ready: $('#readyBtn'),
   start: $('#startBtn'), mode: $('#modeBtn'), lobbyBar: $('#lobbyBar'), endBar: $('#endBar'), stick: $('#stick'), knob: $('#knob'), av: $('#avatar'),
   meter: $('#meter i'), motion: $('#motionBtn'), emotes: $('#emoteBar'), boss: $('#bossBar'), gameSel: $('#gameSel'), addBot: $('#addBotBtn') };
 ui.name.value = store.get('yolk-name') || '';
-ui.room.value = cleanCode(qs.get('room') || store.get('yolk-room', sessionStorage) || '');
+ui.room.value = cleanCode(qs.get('room') || store.get('yolk-room', 'sessionStorage') || '');
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 
 /* ---------- state ---------- */
-let net = null, everOpen = false, lastMsg = 0, me = { name: '', color: '#ffc21a' }, st = { phase: 'lobby' };
+let net = null, joined = false, retryTimer, room, seq = 0;
+let me = { name: '', color: '#ffc21a' }, st = { phase: 'lobby' };
 let mode = store.get('yolk-mode') || 'tilt'; // tilt | stick
 let tilt = { b: null, g: null, b0: null, g0: null, ok: false };
 let stickV = { x: 0, y: 0 }, cdUntil = 0, mood = 'calm', moodUntil = 0;
@@ -34,56 +41,104 @@ $('#joinForm').addEventListener('submit', e => {
   const code = cleanCode(ui.room.value);
   if (code.length !== 4) return joinError('The room code is 4 letters — check the big screen.');
   store.set('yolk-name', ui.name.value.trim());
-  store.set('yolk-room', code, sessionStorage);
+  store.set('yolk-room', code, 'sessionStorage');
   ui.joinErr.hidden = true;
   keepAwake();
   connect(code);
   // iOS needs the permission request inside this very tap, so ask now if tilt is the plan.
   if (mode === 'tilt' && needsPermission()) show('perm'); else startControls();
 });
-function joinError(t) { ui.joinErr.textContent = t; ui.joinErr.hidden = false; show('join'); }
+function joinError(t) {
+  $('#scanBtn').hidden = $('#joinHint').hidden = false;
+  ui.joinErr.textContent = t; ui.joinErr.hidden = false; show('join');
+}
+
+// One watchdog owns each attempt. A fresh peer also recovers from a failed
+// initial ID request, which destroys the old PeerJS instance.
+function disconnect() {
+  clearTimeout(retryTimer);
+  const previous = net;
+  net = null;
+  previous?.destroy();
+}
 
 function connect(code) {
-  net?.destroy();
-  everOpen = false;
-  setWait('Finding the screen…');
-  net = joinHost(code, pid, { name: ui.name.value.trim(), color: null });
-  net.on('open', () => { everOpen = true; lastMsg = performance.now(); setWait(null); });
-  net.on('msg', onMsg);
-  net.on('close', () => setWait('Lost the screen. Reconnecting…'));
-  net.on('error', kind => {
-    if (kind === 'no-room' && !everOpen) { net.destroy(); net = null; setWait(null); joinError(`No game found with code ${code}. Is the big screen open?`); }
-    else if (kind === 'network') setWait('No internet on this phone. Check Wi-Fi…');
+  joined = false;
+  room = code;
+  dial();
+}
+
+function dial() {
+  disconnect();
+  setWait(joined ? 'Reconnecting to the screen…' : 'Finding the screen…');
+  const attempt = net = joinHost(room, pid, { name: ui.name.value.trim() });
+  retryTimer = setTimeout(() => {
+    if (!joined) return failJoin(`Can't reach room ${room}. Check the code and try again.`);
+    dial();
+  }, 9000);
+  attempt.on('msg', m => {
+    if (attempt !== net) return;
+    if (m.t === 'you') joined = true;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(dial, 5000);
+    if (joined) setWait(null);
+    onMsg(m);
+  });
+  const retry = text => {
+    if (attempt !== net) return;
+    disconnect();
+    setWait(text);
+    retryTimer = setTimeout(dial, 2000);
+  };
+  attempt.on('close', () => retry('Lost the screen. Reconnecting…'));
+  attempt.on('error', kind => {
+    if (attempt !== net) return;
+    if (kind === 'no-room' && !joined) return failJoin(`No game found with code ${room}. Check the big screen.`);
+    retry('Can’t reach the screen. Check Wi-Fi. Retrying…');
   });
 }
 
-/* watchdog: the host sends a heartbeat every second */
-setInterval(() => {
-  if (!net) return;
-  const quiet = performance.now() - lastMsg;
-  if (everOpen && quiet > 4000) { setWait('Waiting for the screen… (is it asleep?)'); if (quiet % 3000 < 1000) net.redial(); }
-  else if (!everOpen && ui.wait.hidden === false && quiet > 9000) { lastMsg = performance.now(); net.redial(); }
-}, 1000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && net && performance.now() - lastMsg > 2500) net.redial(); });
+function failJoin(text) {
+  disconnect(); joined = false; setWait(null); joinError(text);
+}
 
-function setWait(text) { ui.wait.hidden = !text; if (text) ui.waitText.textContent = text; }
-$('#leaveBtn').onclick = () => { net?.send({ t: 'bye' }); net?.destroy(); net = null; setWait(null); show('join'); };
+function setWait(text) {
+  ui.wait.hidden = !text;
+  if (text) ui.waitText.textContent = text;
+}
+$('#retryBtn').onclick = dial;
+$('#leaveBtn').onclick = () => {
+  net?.send({ t: 'bye' });
+  disconnect(); joined = false; setWait(null); show('join'); ui.room.focus();
+  $('#scanBtn').hidden = $('#joinHint').hidden = false;
+};
 
 function onMsg(m) {
-  lastMsg = performance.now();
-  if (!ui.wait.hidden && everOpen) setWait(null);
   switch (m.t) {
+    case 'hb': if (!started) net.send({ t: 'hb' }); break; // still choosing controls
     case 'you':
       me = m; ui.me.textContent = m.name;
       document.documentElement.style.setProperty('--c', m.color);
       $('meta[name=theme-color]').content = m.color;
       break;
-    case 'st': st = m; if (m.color && me && m.color !== me.color) { me.color = m.color; document.documentElement.style.setProperty('--c', m.color); $('meta[name=theme-color]').content = m.color; } render(); break;
+    case 'st':
+      if (st.phase !== m.phase) {
+        noteUntil = 0;
+        if (m.phase === 'matchEnd' || st.phase === 'matchEnd') setupCard($('#saveResult'), m.result);
+      }
+      st = m;
+      if (m.color && me && m.color !== me.color) {
+        me.color = m.color;
+        document.documentElement.style.setProperty('--c', m.color);
+        $('meta[name=theme-color]').content = m.color;
+      }
+      render();
+      break;
     case 'hit': buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'out': buzz([120, 60, 200]); break;
     case 'fx': if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'buzz': buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
-    case 'full': net?.destroy(); net = null; setWait(null); joinError('This game is full (8 eggs). Wait for the next one!'); break;
+    case 'full': failJoin('This game is full (8 eggs). Wait for the next one!'); break;
   }
 }
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
@@ -93,7 +148,7 @@ const shaking = () => st.controls === 'shake' && st.phase === 'play' && st.alive
 
 function render() {
   const s = st, live = s.phase === 'play' || s.phase === 'countdown';
-  const w = s.winners || [], won = w.includes(me.name), who = joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
+  const w = s.winners || [], won = w.includes(me.name), who = w.length > 2 ? `${w.length} players` : joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
   ui.lobbyBar.hidden = s.phase !== 'lobby';
   ui.endBar.hidden = s.phase !== 'matchEnd';
   ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
@@ -111,18 +166,30 @@ function render() {
   ui.pad.classList.toggle('swing', s.controls === 'swing' && live);
   ui.pad.classList.toggle('taps', s.controls === 'swing' && live && !motionOk && s.zones !== false); // no motion on this phone: two tap zones instead
   ui.pad.classList.toggle('hot', !!s.hot && s.phase === 'play');
-  ui.stick.hidden = mode !== 'stick' || s.controls !== 'roll';
-  ui.motion.hidden = !(needsPermission() && !motionOk); // iPhone that hasn't allowed motion yet
+  const playing = s.phase === 'lobby' || (live && s.alive && !s.spectator);
+  ui.pad.classList.toggle('watching', !playing);
+  ui.stick.hidden = !playing || mode !== 'stick' || s.controls !== 'roll';
+  ui.pad.classList.toggle('joystick', !ui.stick.hidden);
+  ui.motion.hidden = !playing || !(needsPermission() && !motionOk); // iPhone that hasn't allowed motion yet
   let status = '', big = 'Tap to dash';
-  if (s.phase === 'lobby') { status = `${s.count} egg${s.count === 1 ? '' : 's'} · ${s.game || ''}`; big = s.count < 2 ? 'Tilt to practise' : 'Tilt & tap to practise'; }
-  else if (s.phase === 'countdown') { status = s.game || `Round ${s.round}`; big = s.tip || 'Get ready…'; }
+  if (s.phase === 'lobby') { status = s.count ? `${s.count} egg${s.count === 1 ? '' : 's'} · ${s.game}` : 'Connecting…'; big = mode === 'stick' ? 'Drag left side · tap right to dash' : 'Tilt to roll · tap to dash'; }
+  else if (s.phase === 'countdown') { status = s.game || `Round ${s.round}`; big = s.tip || 'Get ready…';
+    if (mode === 'stick') big = big.replace('Tilt to roll', 'Drag to roll').replace('Tilt to run', 'Drag to run'); }
   else if (s.phase === 'play') {
     status = s.status || `${s.score}/${s.target} wins`;
     big = s.spectator ? 'You\'re in next round' : shaking() ? (motionOk ? 'SHAKE!' : 'TAP FAST!') : s.big || (s.alive ? 'Tap to dash' : 'Cracked! Cheer them on');
   }
   else if (s.phase === 'roundEnd') { status = `${s.score}/${s.target} wins`; big = won ? 'You won the round!' : who ? `${who} ${verb} the round` : 'Nobody takes it!'; }
-  else if (s.phase === 'matchEnd') { status = won ? 'Champion' : `#${s.place}`; big = won ? 'You win! 🏆' : `${who} ${verb}`; }
-  ui.status.textContent = status; if (performance.now() >= noteUntil) ui.big.textContent = big;
+  else if (s.phase === 'matchEnd') { status = won ? 'Champion' : s.place ? `#${s.place}` : 'Results'; big = won ? 'You win! 🏆' : `${who} ${verb}`; }
+  if (s.spectator && live) { status = 'Watching'; big = 'You’re in next round'; }
+  if (mode === 'stick' && live) big = big.replace('Tilt to run', 'Drag to run').replace('Hold still', 'Release the joystick');
+  if (live && s.controls === 'swing' && !motionOk) big = big.replace(/^Swing/, 'Tap').replace('swing again', 'tap again').replace(' · or tap', '');
+  if (s.waiting || s.paused) {
+    status = 'Paused';
+    big = s.paused ? 'Bring the big screen back' : 'Waiting for players to reconnect';
+  }
+  ui.status.textContent = status;
+  if (s.waiting || s.paused || performance.now() >= noteUntil) ui.big.textContent = big;
   if (s.phase === 'countdown') calibrate(); // start every round from a comfortable neutral
 }
 
@@ -211,7 +278,7 @@ function startControls() {
   if (started) return; started = true;
   listenMotion();
   // No sensor events after a moment (laptop, old Android, HTTP): fall back automatically.
-  setTimeout(() => { if (mode === 'tilt' && !tilt.ok) { mode = 'stick'; applyMode(); flashNote('No tilt signal yet — use the joystick on the left, or tap "Use tilt" to try again.'); } }, 2500);
+  setTimeout(() => { if (mode === 'tilt' && !tilt.ok) { mode = 'stick'; applyMode(); if (st.phase === 'lobby') flashNote('No tilt signal. Drag to steer.', 1800); } }, 2500);
   setInterval(sendInput, 33);
   requestAnimationFrame(loop);
 }
@@ -241,11 +308,11 @@ function axes() {
   return { x: shape(x), y: shape(y) };
 }
 function sendInput() {
-  if (!net || !everOpen) return;
+  if (!net?.isOpen || !joined) return;
   const a = axes();
   tapLevel *= 0.88;
   const s = shaking() ? Math.max(motionOk ? motionLevel : 0, tapLevel) : 0;
-  net.fast({ t: 'i', x: +a.x.toFixed(3), y: +a.y.toFixed(3), s: +s.toFixed(2) });
+  net.fast({ t: 'i', seq: ++seq, x: +a.x.toFixed(3), y: +a.y.toFixed(3), s: +s.toFixed(2) });
 }
 
 function dash() {
@@ -266,7 +333,7 @@ stage.addEventListener('pointerdown', e => {
     sendSwing(motionOk ? 0.65 : e.clientY < r.top + r.height / 2 ? 0.92 : 0.5, false); return;
   }
   if (st.controls === 'shake' && st.phase !== 'lobby') { tapLevel = Math.min(1, tapLevel + 0.22); return; } // tapping fast also runs
-  if (mode === 'stick' && e.clientX < innerWidth * 0.58) {
+  if (mode === 'stick' && e.clientX < ui.stick.getBoundingClientRect().right) {
     stickId = e.pointerId; stickO = { x: e.clientX, y: e.clientY };
     const r = stage.getBoundingClientRect();
     ui.knob.style.left = (e.clientX - r.left) + 'px'; ui.knob.style.top = (e.clientY - r.top) + 'px';
@@ -281,11 +348,16 @@ stage.addEventListener('pointermove', e => {
   stickV = { x: dx * k / R, y: dy * k / R };
   ui.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
 });
-const endStick = e => { if (e.pointerId !== stickId) return; stickId = null; stickV = { x: 0, y: 0 }; ui.knob.style.transform = ''; };
+function resetStick() {
+  stickId = null; stickV = { x: 0, y: 0 };
+  ui.knob.style.left = ui.knob.style.top = ui.knob.style.transform = '';
+}
+const endStick = e => { if (e.pointerId === stickId) resetStick(); };
 stage.addEventListener('pointerup', endStick); stage.addEventListener('pointercancel', endStick);
+stage.addEventListener('lostpointercapture', endStick);
 
 $('#readyBtn').onclick = () => {
-  if (needsPermission() && !motionOk && !motionAsk) askMotion(); // so shake games work even for joystick players
+  if (mode === 'tilt' && needsPermission() && !motionOk && !motionAsk) askMotion();
   calibrate(); net?.send({ t: 'ready', v: !st.ready });
 };
 $('#startBtn').onclick = () => net?.send({ t: 'start' });
@@ -297,6 +369,12 @@ ui.emotes.onclick = e => { const b = e.target.closest('[data-e]'); if (b) { net?
 
 /* keyboard, for playing or testing on a laptop: arrows or WASD to roll, space to dash or run */
 const keys = new Set();
+function releaseControls() {
+  keys.clear(); resetStick();
+  sw.on = false; tilt.ok = false; tilt.b0 = null;
+}
+addEventListener('blur', releaseControls);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 const keyAxes = () => { stickV = { x: (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0), y: (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0) }; };
 addEventListener('keydown', e => {
   if (!ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
@@ -306,14 +384,14 @@ addEventListener('keydown', e => {
   keys.add(e.key); keyAxes();
 });
 addEventListener('keyup', e => { if (keys.delete(e.key)) keyAxes(); });
-document.addEventListener('gesturestart', e => e.preventDefault()); // no pinch-zoom on iOS
+stage.addEventListener('gesturestart', e => e.preventDefault());
 
 /* ---------- avatar + cooldown ring ---------- */
 const ag = ui.av.getContext('2d');
 let blink = 0;
 function loop(t) {
   const now = performance.now(), a = axes();
-  const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.winner === me.name ? 'win' : 'calm';
+  const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.winners?.includes(me.name) ? 'win' : 'calm';
   blink -= 1 / 60; if (blink < -3) blink = 0.12;
   ag.clearRect(0, 0, 240, 240);
   drawEgg(ag, 120 + a.x * 14, 128 + a.y * 14, 82, me.color, { mood: m, look: [a.x, a.y], blink: blink > 0, cracked: m === 'out' ? 1 : 0 });
@@ -324,7 +402,10 @@ function loop(t) {
 }
 
 /* deep link with a code and a saved name: one tap to join */
-if (ui.room.value.length === 4 && ui.name.value) $('#joinBtn').focus();
+if (cleanCode(qs.get('room')).length === 4) {
+  $('#scanBtn').hidden = $('#joinHint').hidden = true;
+  if (ui.name.value) $('#joinBtn').focus();
+}
 
 /* ---------- scan the QR code on the big screen ---------- */
 const scan = { el: $('#scan'), video: $('#cam'), text: $('#scanText'), stream: null, timer: 0 };

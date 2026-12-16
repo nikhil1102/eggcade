@@ -4,10 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eggcade — big screen</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 12%27 shape-rendering=%27crispEdges%27 fill=%27%23ffc21a%27%3E%3Cpath d=%27M3 0h4v1H3zM2 1h6v1H2zM1 2h8v2H1zM0 4h10v5H0zM1 9h8v2H1zM2 11h6v1H2z%27/%3E%3Cpath fill=%27%2315112b%27 d=%27M2 6h1v1H2zM7 6h1v1H7zM3 8h4v1H3z%27/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Unbounded:wght@600;800&display=swap">
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/host.css">
 </head>
@@ -19,14 +17,14 @@
   <div id="hud" hidden></div>
 </div>
 
-<aside id="lobby">
-  <h1 class="logo"><i data-px="egg"></i>Eggcade</h1>
+<aside id="lobby" inert>
+  <a class="logo" href="./"><img src="mark.svg" alt="">Eggcade</a>
   <div class="join">
-    <div id="qr" aria-label="QR code to join"></div>
+    <button id="qr" aria-label="Enlarge room QR code" aria-controls="invite" disabled><span id="miniQR"></span><span id="featured"></span></button>
     <div>
-      <p class="small">Scan with a phone camera, or open</p>
+      <p class="small" id="joinMethod">Opening your room…</p>
       <p id="url" class="url"></p>
-      <p class="small">and enter this code</p>
+      <p class="small" id="codeHint" hidden>and enter the room code</p>
       <p id="code" class="code" aria-live="polite"></p>
     </div>
   </div>
@@ -43,19 +41,34 @@
   </div>
 </aside>
 
+<button id="invite" aria-label="Close enlarged room code" hidden>
+  <strong>Scan to play</strong>
+  <span id="largeQR"></span>
+  <span class="code" id="largeCode"></span>
+  <span class="small">Tap to see the arena</span>
+</button>
+<section id="result" aria-label="Match results" hidden></section>
+<div id="practicePad" hidden>
+  <div id="steer" aria-hidden="true" hidden><i></i></div>
+  <p id="soloNote" role="status"></p>
+  <button id="run" hidden><b>Hold to run</b><span>or hold Space</span></button>
+</div>
 <div id="emotes" aria-hidden="true"></div>
 <div id="banner" hidden></div>
-<div id="toast" hidden></div>
+<div id="toast" role="status" hidden></div>
 
-<div id="tools">
+<div id="tools" inert>
+  <a class="btn ghost icon" id="home" href="./" aria-label="Back to Eggcade" data-icon="left"></a>
   <button id="mute" class="icon ghost" aria-label="Mute sound"></button>
-  <button id="fs" class="icon ghost" aria-label="Full screen">⛶</button>
+  <button id="fs" class="icon ghost" aria-label="Full screen" data-icon="expand"></button>
+  <button id="enableAudio" class="ghost" hidden>Enable sound</button>
 </div>
 
-<div id="gate">
+<div id="gate" role="dialog" aria-modal="true" aria-label="Start Eggcade">
   <div>
-    <h1 class="logo"><i data-px="egg"></i>Eggcade</h1>
-    <p>Party games where this screen is the arcade machine and every phone is a controller. Put it on a TV everyone can see.</p>
+    <div id="marquee"></div>
+    <h1 class="logo"><img src="mark.svg" alt="">Eggcade</h1>
+    <p>This screen is the arcade. Grab your phones to play.</p>
     <ul class="lineup" id="lineup"></ul>
     <button id="open" class="go">Press start</button>
     <p class="small">Sound plays from this screen. No app to install.</p>

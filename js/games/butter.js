@@ -1,3 +1,4 @@
+import { shuffled } from '../shared.js';
 import { rr, seek, clock, dress } from './pan.js';
 
 const HW = 540, HH = 310, GOAL = 135, BR = 28, WIN = 2, TIME = 60;
@@ -22,12 +23,12 @@ function goal(c, team) {
 
 export default {
   id: 'butter', name: 'Butter Ball', controls: 'roll',
-  blurb: 'Two teams. Knock the slippery butter into the other team\'s goal. First team to 2 goals takes the round.',
+  blurb: 'Two teams. Knock the slippery butter into the other team\'s goal. First to 2 goals wins. If overtime ends level, push the butter into their half to win.',
   tip: 'Push the butter into their goal',
   view: { w: HW + 120, h: HH + 80 },
   fill: n => n % 2, // a bot evens out the teams
   setup(c, list) {
-    const mix = [...list].sort(() => Math.random() - 0.5);
+    const mix = c.solo ? [...list] : shuffled(list);
     mix.forEach((p, i) => { p.team = i % 2; p.keeper = p.bot && i >= 2 && i % 4 < 2; }); // a second bot on a team hangs back in goal
     dress(mix);
     place(list);
@@ -44,7 +45,7 @@ export default {
     }
     G.time -= dt;
     if (G.time <= 0 && G.score[0] !== G.score[1]) { G.done = G.score[0] > G.score[1] ? 0 : 1; return; }
-    if (G.time < -20) { G.done = b.x >= 0 ? 0 : 1; G.tie = true; return; } // still level after extra time: the side that has pushed the butter into the other half takes it
+    if (G.time < -20) { G.done = b.x === 0 ? -1 : b.x > 0 ? 0 : 1; G.tie = true; return; } // still level after extra time: the side that has pushed the butter into the other half takes it
     let touched = false;
     for (const p of eggs) {
       let nx = b.x - p.x, ny = b.y - p.y; const d = Math.hypot(nx, ny), min = c.EGG_R + BR;
@@ -81,11 +82,11 @@ export default {
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
-  winLabel(c) { const G = c.G; return G.tie ? `${TEAMS[G.done].name} (butter in ${TEAMS[1 - G.done].name.split(' ')[0]}'s half)` : TEAMS[G.done]?.name; },
+  winLabel(c) { const G = c.G; return G.done === -1 ? null : G.tie ? `${TEAMS[G.done].name} (butter in ${TEAMS[1 - G.done].name.split(' ')[0]}'s half)` : TEAMS[G.done]?.name; },
   nobody: 'It\'s a draw!',
   hud(c) {
     const G = c.G;
-    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : `Next goal wins! ${Math.max(0, Math.ceil(20 + G.time))}`}</small>`;
+    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : `Next goal or territory · ${Math.max(0, Math.ceil(20 + G.time))}`}</small>`;
   },
   labelColor(c, p) { return TEAMS[p.team]?.c; },
   status(c, p) { const G = c.G; return { status: `${TEAMS[p.team]?.name || ''} · ${G.score[0]}–${G.score[1]}`, big: 'Tap to dash' }; },

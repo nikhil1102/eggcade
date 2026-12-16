@@ -56,7 +56,7 @@ export default {
   nobody: 'Everyone went off!',
   hud(c) {
     const G = c.G, eggs = c.eggs(), bad = eggs.filter(p => p.rot).length;
-    if (G.stage === 'hide') return `Check your phone!<small>${Math.ceil(HIDE - G.t)}</small>`;
+    if (G.stage === 'hide') return `${c.solo ? 'Your role' : 'Check your phone!'}<small>${Math.ceil(HIDE - G.t)}</small>`;
     return `<b style="color:${GREEN}">${bad} rotten</b> · ${eggs.length - bad} fresh<small>${G.stage === 'reveal' ? 'Time!' : clock(G.time)}</small>`;
   },
   status(c, p) {
@@ -73,10 +73,10 @@ export default {
   drawTop(c, g, t) {
     const G = c.G;
     g.textAlign = 'center';
-    if (G.stage === 'hide') {
-      g.font = '800 64px Unbounded, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f';
+    if (!c.solo && G.stage === 'hide' && c.phase === 'play') {
+      g.font = '800 64px Titan, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f';
       g.strokeText('Look at your phone', 0, -10); g.fillStyle = GREEN; g.fillText('Look at your phone', 0, -10);
-      g.font = '700 30px "Chakra Petch", system-ui'; g.lineWidth = 7; g.strokeText('One of you is rotten. Don\'t show anyone.', 0, 40); g.fillStyle = '#fff6e6'; g.fillText('One of you is rotten. Don\'t show anyone.', 0, 40);
+      g.font = '700 30px Nunito, system-ui'; g.lineWidth = 7; g.strokeText('One of you is rotten. Don\'t show anyone.', 0, 40); g.fillStyle = '#fff6e6'; g.fillText('One of you is rotten. Don\'t show anyone.', 0, 40);
     }
     if (G.stage === 'reveal') {
       for (const p of c.eggs()) if (p.rot) { // stink lines
@@ -84,7 +84,7 @@ export default {
         for (const s of [-1, 0, 1]) { g.beginPath(); for (let i = 0; i <= 4; i++) { const y = p.y - 104 - i * 9 - ((t / 30) % 9), x = p.x + s * 20 + Math.sin(i * 1.6 + t / 160 + s) * 6; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
       }
       const z = G.zero;
-      g.font = '800 24px Unbounded, system-ui'; g.lineWidth = 6; g.strokeStyle = '#17120f';
+      g.font = '800 24px Titan, system-ui'; g.lineWidth = 6; g.strokeStyle = '#17120f';
       g.strokeText('IT STARTED HERE', z.x, z.y + 76); g.fillStyle = GREEN; g.fillText('IT STARTED HERE', z.x, z.y + 76);
     }
   },

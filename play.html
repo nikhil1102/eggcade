@@ -2,28 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#15112b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Eggcade — controller</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 12%27 shape-rendering=%27crispEdges%27 fill=%27%23ffc21a%27%3E%3Cpath d=%27M3 0h4v1H3zM2 1h6v1H2zM1 2h8v2H1zM0 4h10v5H0zM1 9h8v2H1zM2 11h6v1H2z%27/%3E%3Cpath fill=%27%2315112b%27 d=%27M2 6h1v1H2zM7 6h1v1H7zM3 8h4v1H3z%27/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Unbounded:wght@600;800&display=swap">
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="vendor/titan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/play.css">
 </head>
 <body>
 
 <section id="join" class="screen on">
-  <h1 class="logo"><i data-px="egg"></i>Eggcade</h1>
-  <button class="go" id="scanBtn" type="button">Scan the QR code</button>
-  <p class="small">or type it in</p>
+  <h1 class="logo"><img src="mark.svg" alt="">Eggcade</h1>
+  <button class="ghost" id="scanBtn" data-icon="scan" type="button">Scan the QR code</button>
+  <p class="small" id="joinHint">or enter the code below</p>
   <form id="joinForm" autocomplete="off">
     <label>Your name<input id="name" maxlength="14" placeholder="Player name" enterkeyhint="next"></label>
     <label>Room code<input id="room" maxlength="4" placeholder="ABCD" autocapitalize="characters" inputmode="text" enterkeyhint="go"></label>
-    <p id="joinErr" class="err" hidden></p>
-    <button class="ghost" id="joinBtn">Join game</button>
+    <p id="joinErr" class="err" role="alert" hidden></p>
+    <button class="go" id="joinBtn" data-icon="gamepad">Join game</button>
   </form>
   <p class="small">The code is on the big screen.</p>
 </section>
@@ -44,13 +42,19 @@
   </header>
   <p id="diag" hidden></p>
   <div id="stage">
-    <canvas id="avatar" width="240" height="240"></canvas>
-    <svg id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
+    <div id="dial">
+      <canvas id="avatar" width="240" height="240"></canvas>
+      <svg id="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
+    </div>
     <p id="big">Tap to dash</p>
     <div id="zones" aria-hidden="true"><span>Tap up here: SMASH</span><span>Tap down here: soft and safe</span></div>
     <div id="meter"><i></i></div>
     <button class="ghost" id="motionBtn" hidden>Turn on motion</button>
-    <div id="stick" hidden><div id="knob"></div></div>
+    <div id="stick" hidden><div id="knob">
+      <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M33 18l7-7 7 7m-14 44 7 7 7-7M18 33l-7 7 7 7m44-14 7 7-7 7"/>
+      </svg>
+    </div></div>
   </div>
   <footer id="lobbyBar">
     <button class="go" id="readyBtn">I'm ready</button>
@@ -69,6 +73,7 @@
     <div class="row4"><button data-e="0" aria-label="Laughing">😂</button><button data-e="1" aria-label="Fire">🔥</button><button data-e="2" aria-label="Clapping">👏</button><button data-e="3" aria-label="Shocked">😱</button></div>
   </footer>
   <footer id="endBar" hidden>
+    <button id="saveResult" class="ghost" hidden></button>
     <button class="go" id="againBtn">Rematch</button>
     <button class="ghost" id="lobbyBtn">Change game</button>
   </footer>
@@ -82,8 +87,9 @@
 
 <div id="wait" class="overlay" hidden>
   <i class="spinner" data-px="egg"></i>
-  <p id="waitText">Waiting for the screen…</p>
-  <button class="ghost" id="leaveBtn">Leave</button>
+  <p id="waitText" role="status">Waiting for the screen…</p>
+  <button id="retryBtn">Retry</button>
+  <button class="ghost" id="leaveBtn">Edit room code</button>
 </div>
 
 <script src="vendor/peerjs.min.js"></script>

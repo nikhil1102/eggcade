@@ -64,7 +64,7 @@ export default {
     }
   },
   drawTop(c, g) {
-    g.textAlign = 'center'; g.font = '700 22px "Chakra Petch", system-ui';
+    g.textAlign = 'center'; g.font = '700 22px Nunito, system-ui';
     for (const p of c.eggs()) {
       g.fillStyle = '#ffc21a'; g.strokeStyle = '#17120f'; g.lineWidth = 3;
       g.beginPath(); g.arc(p.x + 36, p.y - 30, 19, 0, 7); g.fill(); g.stroke();

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host your own Eggcade</title>
+<meta name="description" content="Put your own copy of Eggcade online in about five minutes, for free.">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  body { padding:26px 0 48px }
+  header,main { width:min(90%,720px); margin:auto }
+  header { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-bottom:34px }
+  h1 { font-size:clamp(32px,6vw,48px); line-height:1.05; margin-bottom:14px }
+  h2 { font-size:24px; margin:34px 0 10px; color:var(--yolk) }
+  p,li { color:var(--dim) }
+  b,code { color:var(--cream) }
+  code { font:700 .92em ui-monospace,Menlo,monospace; overflow-wrap:anywhere }
+  ol { margin:0; padding-left:1.3em }
+  li { margin:6px 0 }
+  section { background:var(--ink2); border:2px solid var(--line); border-radius:20px; padding:4px 22px 20px; margin-top:18px }
+  section h2 { margin-top:18px }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="./"><img alt="" src="mark.svg">Eggcade</a>
+  <a class="btn ghost" href="./">Back to the games</a>
+</header>
+<main>
+  <h1>Host your own copy</h1>
+  <p>Eggcade is a folder of plain web files. There is no server to run and nothing to build. It takes about five minutes and it's free. The address must start with <b>https</b>, because phones only share tilt, motion and the camera with secure pages.</p>
+
+  <section>
+    <h2>GitHub Pages</h2>
+    <ol>
+      <li>Fork the Eggcade repository. You need a free GitHub account.</li>
+      <li>In your fork, open <b>Settings</b>, then <b>Pages</b>.</li>
+      <li>Set <b>Source</b> to "Deploy from a branch", pick the <b>main</b> branch and the <b>/ (root)</b> folder, and save.</li>
+      <li>Wait about a minute. Your game is at <code>https://YOUR-USERNAME.github.io/REPO-NAME/</code>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Netlify Drop</h2>
+    <ol>
+      <li>Download the Eggcade folder as a ZIP and unzip it. No GitHub account is needed.</li>
+      <li>Open <code>app.netlify.com/drop</code> and drag the folder onto the page.</li>
+      <li>You get an https link straight away. Sign in to Netlify to keep it.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Cloudflare Pages</h2>
+    <ol>
+      <li>Fork the Eggcade repository.</li>
+      <li>In the Cloudflare dashboard, open <b>Workers &amp; Pages</b>, create a Pages project and connect your fork.</li>
+      <li>Leave the build command empty, set the output directory to <code>/</code> and deploy.</li>
+    </ol>
+  </section>
+
+  <h2>Get it on the TV</h2>
+  <p>The easiest way is a laptop plugged into the TV with an HDMI cable. Open your Eggcade address, select <b>Host a game</b> and press <b>F</b> for full screen. A recent smart TV browser also works: the first player to join picks the game and starts it from their phone.</p>
+
+  <h2>If something doesn't work</h2>
+  <p>If the QR code opens nothing, the big screen is on a <code>localhost</code> address. Open it from your https address. If an iPhone doesn't tilt, open the link in Safari itself and tap <b>Allow</b>. Phones without motion can still play with the on-screen joystick.</p>
+</main>
+</body>
+</html>

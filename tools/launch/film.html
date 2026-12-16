@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eggcade launch film</title>
+<link rel="stylesheet" href="../../css/base.css">
+<style>
+  html, body { margin:0; width:1920px; height:1080px; overflow:hidden; background:#140d2b }
+  #world { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0 }
+  #world > * { position:absolute }
+  .t { font-family:Titan, system-ui; font-weight:400; line-height:1.02 }
+  .n { font-family:Nunito, system-ui; font-weight:800 }
+  svg { display:block; overflow:visible }
+  #tv { left:600px; top:70px; width:1100px; height:619px; border-radius:20px; background:#0a0716; box-shadow:0 24px 60px rgba(0,0,0,.45) }
+  #tvScreen { position:absolute; left:16px; top:16px; width:1068px; height:587px; border-radius:6px; overflow:hidden; background:#06040d }
+  #tvScreen img, #lapScreen img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover }
+  #tvOff { position:absolute; inset:0; background:linear-gradient(120deg, rgba(255,255,255,.07) 0 22%, transparent 22% 30%, rgba(255,255,255,.04) 30% 34%, transparent 34%), #06040d }
+  #tvLine { position:absolute; left:0; right:0; top:50%; height:4px; margin-top:-2px; background:#fff8e9 }
+  #lapScreen { position:absolute; left:9px; top:8px; width:166px; height:93px; border-radius:3px; overflow:hidden; background:#06040d }
+  .friend { position:absolute; width:150px; height:190px; margin-left:-75px; transform-origin:50% 100% }
+  .phone { position:absolute; width:86px; height:154px; margin:-77px 0 0 -43px; border-radius:16px; background:#0a0716; border:3px solid #2c2150; backface-visibility:hidden }
+  #links { position:absolute; left:0; top:0; pointer-events:none }
+  .scr { position:absolute; inset:5px; border-radius:11px; overflow:hidden }
+  .scr > div { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center }
+  .tag { position:absolute; padding:6px 16px 8px; border-radius:18px; background:rgba(20,15,12,.85); font:800 26px Nunito, system-ui; white-space:nowrap; transform-origin:center bottom }
+  .bubble { position:absolute; padding:12px 22px 14px; border-radius:24px; background:#fff8e9; color:#17102e; font:400 32px Titan, system-ui; white-space:nowrap }
+  .bubble::after { content:''; position:absolute; left:34px; bottom:-14px; border:10px solid transparent; border-top:16px solid #fff8e9; border-bottom:0 }
+  #hud { position:absolute; inset:0 }
+  .step { position:absolute; left:64px; top:92px; width:470px }
+  .step .num { width:84px; height:84px; border-radius:50%; background:#ffcf32; color:#17102e; display:flex; align-items:center; justify-content:center; font:400 52px Titan, system-ui; box-shadow:inset 0 -6px #eb8e18; margin-bottom:22px }
+  .step h2 { font:400 60px/1.04 Titan, system-ui; color:#fff8e9; margin:0 0 18px }
+  .step p { font:800 30px/1.3 Nunito, system-ui; color:#c5bde0; margin:0 }
+  .step p b { color:#ffcf32 }
+  #end { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, #3a2474, transparent 70%), #191134; display:flex; flex-direction:column; align-items:center; justify-content:center }
+  #brand { display:flex; align-items:center; gap:40px; color:#fff8e9; font:400 200px/1 Titan, system-ui }
+  #brand span { display:inline-block }
+  #tagline { margin-top:34px; font:400 68px Titan, system-ui; color:#ffcf32 }
+  #chips { display:flex; gap:22px; margin-top:52px }
+  #chips span { padding:14px 30px 16px; border-radius:40px; background:#34255f; box-shadow:inset 0 0 0 3px #54418c; font:800 36px Nunito, system-ui; color:#fff8e9 }
+</style>
+</head>
+<body>
+<div id="world">
+  <svg id="room" width="1920" height="1080" style="left:0;top:0">
+    <defs>
+      <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d1e5a"/><stop offset="1" stop-color="#1b1240"/></linearGradient>
+      <radialGradient id="lampGlow"><stop offset="0" stop-color="#ffcf32" stop-opacity=".26"/><stop offset="1" stop-color="#ffcf32" stop-opacity="0"/></radialGradient>
+      <radialGradient id="tvGlow"><stop offset="0" stop-color="#8151ed" stop-opacity=".5"/><stop offset="1" stop-color="#8151ed" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1920" height="1080" fill="url(#wall)"/>
+    <circle id="glowTV" cx="1150" cy="380" r="820" fill="url(#tvGlow)" opacity="0"/>
+    <circle cx="1820" cy="330" r="360" fill="url(#lampGlow)"/>
+    <!-- floor lamp -->
+    <path d="M1818 360V880" stroke="#120c28" stroke-width="10"/>
+    <path d="M1760 360L1876 360L1852 270L1784 270Z" fill="#ffcf32" stroke="#120c28" stroke-width="5" stroke-linejoin="round"/>
+    <ellipse cx="1818" cy="884" rx="54" ry="12" fill="#120c28"/>
+    <!-- plant -->
+    <g transform="translate(80 760)">
+      <path d="M40 40Q-40 -60 10 -150Q50 -70 40 40Z" fill="#2fc66a" stroke="#120c28" stroke-width="5"/>
+      <path d="M60 40Q120 -80 80 -170Q30 -70 60 40Z" fill="#22a85a" stroke="#120c28" stroke-width="5"/>
+      <path d="M50 40Q0 -40 -70 -80Q-20 10 50 40Z" fill="#26b864" stroke="#120c28" stroke-width="5"/>
+      <path d="M10 30H100L88 130H22Z" fill="#ff619e" stroke="#120c28" stroke-width="5" stroke-linejoin="round"/>
+    </g>
+    <!-- media console -->
+    <rect x="840" y="742" width="620" height="38" rx="10" fill="#54418c" stroke="#120c28" stroke-width="5"/>
+    <rect x="860" y="778" width="580" height="70" fill="#3d2c6e" stroke="#120c28" stroke-width="5"/>
+    <!-- side table -->
+    <rect x="236" y="712" width="236" height="22" rx="8" fill="#54418c" stroke="#120c28" stroke-width="5"/>
+    <path d="M262 734V900M446 734V900" stroke="#120c28" stroke-width="10"/>
+    <!-- HDMI cable from the laptop to the TV -->
+    <path id="cable" d="M440 690C500 694 520 640 560 600C578 584 592 580 606 580" fill="none" stroke="#0a0716" stroke-width="9" stroke-linecap="round"/>
+    <text x="470" y="566" fill="#c5bde0" font-family="Nunito, system-ui" font-weight="800" font-size="24" id="hdmi" opacity="0">HDMI</text>
+    <circle id="pulse" r="10" fill="#ffcf32" stroke="#120c28" stroke-width="3" opacity="0"/>
+    <!-- laptop -->
+    <g transform="translate(262 590)">
+      <rect x="0" y="0" width="184" height="110" rx="8" fill="#0a0716" stroke="#120c28" stroke-width="4"/>
+      <path d="M-18 112H202L190 124H-6Z" fill="#c5bde0" stroke="#120c28" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+  </svg>
+  <div id="lap" style="left:262px;top:590px;width:184px;height:110px"><div id="lapScreen"><img id="lapImg" alt=""><div id="lapOff" style="position:absolute;inset:0;background:#06040d"></div></div></div>
+  <div id="tv"><div id="tvScreen"><img id="tvImg" alt=""><div id="tvOff"></div><div id="tvLine"></div></div></div>
+  <div id="friends" style="left:0;top:0;width:1920px;height:1080px"></div>
+  <svg id="sofa" width="1920" height="1080" style="left:0;top:0;pointer-events:none">
+    <rect x="150" y="868" width="1660" height="260" rx="70" fill="#8151ed" stroke="#120c28" stroke-width="6"/>
+    <path d="M190 900H1770" stroke="#9d74ff" stroke-width="10" stroke-linecap="round"/>
+    <rect x="96" y="930" width="130" height="200" rx="50" fill="#6a3fd6" stroke="#120c28" stroke-width="6"/>
+    <rect x="1734" y="930" width="130" height="200" rx="50" fill="#6a3fd6" stroke="#120c28" stroke-width="6"/>
+  </svg>
+  <div id="phones" style="left:0;top:0;width:1920px;height:1080px"></div>
+  <svg id="links" width="1920" height="1080"><path id="linkLine" fill="none" stroke-linecap="round"/><path id="linkLine2" fill="none" stroke-linecap="round"/><circle id="ring" fill="none"/><circle id="ring2" fill="none"/></svg>
+</div>
+<div id="hud"></div>
+<div id="end"><div id="brand"><img src="../../mark.svg" id="endMark" style="width:230px"><div id="word"></div></div><div id="tagline">Turn any TV into a party arcade.</div><div id="chips"></div></div>
+<script type="module">
+import { sprite } from '../../js/icons.js';
+import { GAMES } from '../../js/games/index.js';
+
+const meta = await (await fetch('out/rec/meta.json')).json();
+
+// ---------- pure-time toolkit ----------
+const BEAT = 0.5, B = b => b * BEAT, DUR = 30.5, FPS = meta.fps;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const sp = (w, z = 1) => ({ w, z });
+function stepR(tau, { w, z }) {
+  if (tau <= 0) return 0;
+  if (z >= 1) { const x = w * tau; return 1 - Math.exp(-x) * (1 + x); }
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * tau) * (Math.cos(wd * tau) + (z * w / wd) * Math.sin(wd * tau));
+}
+class Track {
+  constructor(v0) { this.v0 = v0; this.cur = v0; this.ev = []; }
+  to(t, v, s = sp(8, 1)) { if (v !== this.cur) { this.ev.push([t, v - this.cur, s]); this.cur = v; } return this; }
+  at(t) { let v = this.v0; for (const [ti, d, s] of this.ev) v += d * stepR(t - ti, s); return v; }
+}
+function vis(t, tin, tout, dOut = 0.14, w = 24) {
+  const e = stepR(t - tin, sp(w, 1)), x = tout == null ? 0 : clamp((t - tout) / dOut), xo = x * x;
+  return { o: e * (1 - xo), b: (1 - e) * 10 + xo * 10, dy: (1 - e) * 18 - xo * 10, e };
+}
+const show = (node, v, extra = '') => {
+  node.style.opacity = v.o.toFixed(3); node.style.visibility = v.o < 0.002 ? 'hidden' : 'visible';
+  node.style.filter = v.b > 0.05 ? `blur(${v.b.toFixed(2)}px)` : 'none';
+  node.style.transform = `translateY(${v.dy.toFixed(2)}px) ${extra}`;
+};
+const $ = id => document.getElementById(id);
+const cues = [], cue = (t, s, p = 0) => cues.push([+t.toFixed(4), s, p]);
+
+// ---------- timeline (beats at 120 BPM) ----------
+const T = { laptop: B(2), pulse: [B(2.6), B(3.8)], tvOn: B(4), joins: meta.friends.map((_, k) => B(10 + k)), raise: k => B(9 + k),
+  games: B(20), clip: 4, podium: B(44), end: B(52) };
+const GAME_IDS = meta.games;
+const COLORS = ['#ff5a4e', '#3b8cff', '#2fc66a', '#ffc21a', '#a96bff', '#ff74c4'];
+const winner = Math.max(0, meta.friends.indexOf(meta.winner));
+cue(B(0.6), 'pop', 0); cue(B(2.2), 'pop', 1);
+cue(T.laptop, 'click', 0); cue(T.pulse[0] + 0.1, 'swoosh', 1); cue(T.tvOn, 'tvon', 0);
+meta.friends.forEach((_, k) => { cue(T.raise(k), 'swoosh', 2 + k); cue(T.joins[k], 'thump', k); });
+GAME_IDS.forEach((_, i) => cue(T.games + i * T.clip * BEAT, 'slam', 10 + i));
+cue(T.podium, 'chime', 1); cue(T.podium + B(1), 'pop', 2);
+cue(T.end, 'whoosh', 0); cue(T.end + B(1), 'boom', 0);
+
+// camera
+const C = { x: new Track(960), y: new Track(540), lz: new Track(0) };
+const cam = (t, x, y, z, s = sp(4.5, 1)) => { C.x.to(t, x, s); C.y.to(t, y, s); C.lz.to(t, Math.log(z), s); };
+cam(B(1.0), 740, 620, 1.32, sp(4, 1)); cam(B(3.7), 1100, 440, 1.16, sp(4.5, 1)); cam(B(8.6), 960, 540, 1.0, sp(5, 1));
+cam(B(19.6), 1060, 500, 1.07, sp(4, 1)); cam(B(43.6), 960, 540, 1.0, sp(5, 1));
+cam(T.end, 1150, 380, 1.78, sp(6, 1));
+
+// ---------- TV and laptop feed: the real game, recorded frame by frame ----------
+const pad = n => String(n).padStart(4, '0');
+function feed(t) {
+  if (t < T.tvOn) return null;
+  if (t < T.games) return { clip: 'lobby', f: clamp(Math.round((t - T.tvOn) * FPS), 0, meta.lobby.frames - 1) };
+  if (t < T.podium) {
+    const i = Math.min(GAME_IDS.length - 1, Math.floor((t - T.games) / (T.clip * BEAT)));
+    return { clip: GAME_IDS[i], i, f: clamp(Math.round((t - T.games - i * T.clip * BEAT) * FPS) + 8, 0, meta.clip - 1) };
+  }
+  return { clip: 'podium', f: clamp(Math.round((t - T.podium) * FPS), 0, 149) };
+}
+// tennis swings in the recording become swing sounds
+{ const rows = meta.inputs.tennis, i = GAME_IDS.indexOf('tennis');
+  for (let f = 9; f < rows.length; f++) rows[f].forEach((p, k) => { if (p[4] && !rows[f - 1][k][4]) { const t = T.games + i * T.clip * BEAT + (f - 8) / FPS; if (t < T.games + (i + 1) * T.clip * BEAT) cue(t, 'swoosh', 9); } }); }
+
+// ---------- friends on the sofa, seen from behind ----------
+const XS = meta.friends.map((_, k) => 580 + k * 242);
+const eggBack = c => `<svg width="150" height="190" viewBox="0 0 100 128"><path d="M50 2C82 2 98 52 98 82C98 112 78 126 50 126C22 126 2 112 2 82C2 52 18 2 50 2Z" fill="${c}" stroke="#120c28" stroke-width="4"/>
+  <path d="M50 2C82 2 98 52 98 82C98 112 78 126 50 126C68 112 78 92 78 70C78 40 66 12 50 2Z" fill="#000" opacity=".16"/><ellipse cx="30" cy="30" rx="8" ry="15" fill="#fff" opacity=".45" transform="rotate(-24 30 30)"/></svg>`;
+const friends = meta.friends.map((name, k) => {
+  const d = document.createElement('div'); d.className = 'friend'; d.innerHTML = eggBack(COLORS[k]); $('friends').append(d);
+  const tag = document.createElement('div'); tag.className = 'tag'; tag.innerHTML = `<span style="color:${COLORS[k]}">${name}</span> <span style="color:#64f1ab">joined</span>`; $('phones').append(tag);
+  const ph = document.createElement('div'); ph.className = 'phone';
+  ph.innerHTML = `<div class="scr">
+    <div class="scan" style="background:#0c0818"><svg width="54" height="54" viewBox="0 0 54 54" fill="none" stroke="#fff8e9" stroke-width="4" stroke-linecap="round"><path d="M2 14V2H14M40 2H52V14M52 40V52H40M14 52H2V40"/></svg><div class="sline" style="position:absolute;left:12px;right:12px;height:3px;background:#64f1ab"></div></div>
+    <div class="ok" style="background:#2fc66a"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#fff8e9" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5L9.5 18L20 6.5"/></svg></div>
+    <div class="ctrl" style="background:${COLORS[k]}"><div class="n" style="position:absolute;top:8px;font-size:12px;color:rgba(20,15,12,.75)">${name}</div>
+      <div class="btn" style="width:46px;height:46px;border-radius:50%;background:rgba(255,248,233,.35);border:3px solid rgba(20,15,12,.45)"></div>
+      <div style="position:absolute;bottom:12px;width:30px;height:30px;border-radius:50%;border:3px solid rgba(20,15,12,.4)"></div></div>
+    <div class="win" style="background:#ffcf32"><svg width="48" height="40" viewBox="0 0 48 40"><path d="M4 34L2 8L15 20L24 4L33 20L46 8L44 34Z" fill="#fff8e9" stroke="#17102e" stroke-width="3.5" stroke-linejoin="round"/></svg><div class="t" style="font-size:16px;color:#17102e;margin-top:6px">Winner!</div></div>
+  </div>`;
+  $('phones').append(ph);
+  const q = s => ph.querySelector(s);
+  return { d, ph, tag, k, scan: q('.scan'), ok: q('.ok'), ctrl: q('.ctrl'), win: q('.win'), btn: q('.btn'), sline: q('.sline'), swings: {} };
+});
+// rising edges of each player's swing in each clip
+for (const id of GAME_IDS) meta.inputs[id].forEach((row, f) => row.forEach((p, k) => { if (p[4] && !(meta.inputs[id][f - 1]?.[k]?.[4])) (friends[k].swings[id] ||= []).push(f); }));
+
+const USE = [8, 8 + T.clip * BEAT * FPS];
+const featured = Object.fromEntries(GAME_IDS.map(id => {
+  const rows = meta.inputs[id].slice(USE[0], USE[1]);
+  let best = 0, score = -1;
+  meta.friends.forEach((_, k) => {
+    if (!rows.every(r => r[k][5] && r[k][6] != null)) return;
+    let s = 0; for (let f = 1; f < rows.length; f++) s += Math.abs(rows[f][k][1] - rows[f - 1][k][1]) + Math.abs(rows[f][k][2] - rows[f - 1][k][2]) + Math.abs(rows[f][k][1]) * 0.02;
+    if (id === 'tennis') s += 50 * (friends[k].swings.tennis || []).filter(f => f >= USE[0] && f < USE[1] - 20).length;
+    if (s > score) { score = s; best = k; }
+  });
+  return [id, best];
+}));
+// a recorded egg position (page pixels of the 1600x900 recording) to a point on the TV in the room
+const TVX = 616, TVY = 86, SC = 1068 / 1600, CROP = (900 * SC - 587) / 2;
+const onTV = (x, y) => [TVX + x * SC, TVY - CROP + y * SC];
+// the controller's own mapping (js/play.js): 3 degrees of dead zone, full speed 22 degrees later
+const deg = v => Math.abs(v) < 0.002 ? 0 : Math.sign(v) * (3 + 22 * Math.min(1, Math.abs(v)));
+
+// speech bubbles while the TV is still off
+const bubbles = [{ k: 1, text: 'Game night!', tin: B(0.6), tout: B(3.6) }, { k: 4, text: 'Put it on the TV', tin: B(2.2), tout: B(4.4) }]
+  .map(b => { const d = document.createElement('div'); d.className = 'bubble'; d.textContent = b.text; $('phones').append(d); return { ...b, d }; });
+
+// ---------- captions: the three steps ----------
+const STEPS = [
+  { tin: B(0.9), tout: B(8.4), n: 1, h: 'Open Eggcade on your TV', p: 'A laptop with an HDMI cable, or the TV’s own browser.' },
+  { tin: B(8.8), tout: B(19.4), n: 2, h: 'Friends scan the code', p: 'Their phones become controllers. <b>No app. No account.</b>' },
+  { tin: B(19.8), tout: B(43.4), n: 3, h: 'Play together', p: '' },
+  { tin: B(43.8), tout: B(51.6), n: '★', h: `${meta.winner} wins!`, p: 'Rematch in one tap, or pick another game.' },
+];
+const stepEls = STEPS.map(s => { const d = document.createElement('div'); d.className = 'step'; d.innerHTML = `<div class="num">${s.n}</div><h2>${s.h}</h2><p>${s.p}</p>`; $('hud').append(d); return { ...s, d, p: d.querySelector('p') }; });
+const CONTROL = { rumble: 'Tilt to roll, tap to dash', tennis: 'Swing your phone like a racket', chef: 'Tilt to run, freeze when the chef looks', butter: 'Tilt to push the butter', pepper: 'Bump to pass the pepper', crumbs: 'Tilt to grab the crumbs' };
+const gameLines = GAME_IDS.map((id, i) => {
+  const d = document.createElement('div'); d.innerHTML = `<span style="display:flex;align-items:center;gap:12px;color:#fff8e9;font:400 34px Titan,system-ui;margin-bottom:8px"><i style="display:block;width:40px;height:40px">${sprite(id)}</i>${GAMES[id].name}</span>${CONTROL[id]}`;
+  d.style.cssText = 'position:absolute;left:0;top:0;width:100%'; stepEls[2].p.style.position = 'relative'; stepEls[2].p.append(d);
+  return { d, tin: T.games + i * T.clip * BEAT - 0.04, tout: T.games + (i + 1) * T.clip * BEAT - 0.1 };
+});
+gameLines.forEach(g => g.d.querySelector('svg')?.setAttribute('width', '40'));
+
+// ---------- end card ----------
+$('word').innerHTML = 'Eggcade'.split('').map(c => `<span>${c}</span>`).join('');
+const letters = [...$('word').children];
+const CHIPS = ['Free', 'No app', '2 to 8 players', '8 games'];
+$('chips').innerHTML = CHIPS.map(c => `<span>${c}</span>`).join('');
+const chipEls = [...$('chips').children];
+const TE = { card: T.end + 0.42, mark: T.end + B(0.9), word: T.end + B(1), tag: T.end + B(2.5), chips: T.end + B(4) };
+letters.forEach((_, i) => cue(TE.word + i * 0.0625, 'key', 10 + i));
+cue(TE.tag, 'chime', 0); chipEls.forEach((_, i) => cue(TE.chips + i * 0.25, 'tick', i));
+
+// ---------- render one moment ----------
+const tvImg = $('tvImg'), lapImg = $('lapImg');
+async function seek(t) {
+  const z = Math.exp(C.lz.at(t)), cx = C.x.at(t), cy = C.y.at(t);
+  $('world').style.transform = `translate(960px,540px) scale(${z.toFixed(5)}) translate(${(-cx).toFixed(2)}px,${(-cy).toFixed(2)}px)`;
+
+  // the laptop wakes, the cable carries the picture, the TV comes on
+  const lapOn = clamp((t - T.laptop) / 0.15);
+  $('lapOff').style.background = t >= T.tvOn ? 'transparent' : `rgb(${Math.round(6 + 60 * lapOn)},${Math.round(4 + 36 * lapOn)},${Math.round(13 + 110 * lapOn)})`;
+  const pu = clamp((t - T.pulse[0]) / (T.pulse[1] - T.pulse[0])), cable = $('cable'), L = cable.getTotalLength(), pt = cable.getPointAtLength(L * (1 - Math.pow(1 - pu, 2)));
+  const pulse = $('pulse'); pulse.setAttribute('cx', pt.x.toFixed(1)); pulse.setAttribute('cy', pt.y.toFixed(1)); pulse.setAttribute('opacity', pu > 0 && pu < 1 ? 1 : 0); $('hdmi').setAttribute('opacity', (clamp((t - B(1.6)) / 0.2) * (1 - clamp((t - B(5)) / 0.3))).toFixed(3));
+  const on = t - T.tvOn;
+  $('tvOff').style.opacity = on < 0.12 ? 1 : (1 - clamp((on - 0.12) / 0.08)).toFixed(3);
+  const line = $('tvLine');
+  line.style.transform = `scaleX(${clamp(on / 0.1).toFixed(3)}) scaleY(${(1 + 120 * clamp((on - 0.1) / 0.12)).toFixed(2)})`;
+  line.style.opacity = on >= 0 && on < 0.22 ? (1 - clamp((on - 0.12) / 0.1)).toFixed(3) : 0;
+  $('glowTV').setAttribute('opacity', (0.55 * clamp((on - 0.1) / 0.4)).toFixed(3));
+
+  const fd = feed(t);
+  if (fd) {
+    const src = `out/rec/${fd.clip}/${pad(fd.f)}.jpg`;
+    if (tvImg.dataset.src !== src) { tvImg.dataset.src = src; tvImg.src = src; lapImg.src = src; await Promise.all([tvImg.decode(), lapImg.decode()]).catch(() => {}); }
+    const cut = fd.i != null ? (t - T.games - fd.i * T.clip * BEAT) : 9, wipe = fd.i ? clamp(1 - cut / 0.12) : 0;   // a quick flash when the TV changes game
+    tvImg.style.filter = wipe > 0 ? `brightness(${(1 + wipe * 0.8).toFixed(2)}) blur(${(wipe * 6).toFixed(1)}px)` : 'none';
+  }
+  tvImg.style.visibility = fd ? 'visible' : 'hidden'; lapImg.style.visibility = fd ? 'visible' : 'hidden';
+
+  // friends and their phones
+  const row = fd && fd.clip !== 'lobby' && fd.clip !== 'podium' ? meta.inputs[fd.clip][fd.f] : null;
+  let link = null;
+  for (const F of friends) {
+    const k = F.k, x = XS[k], raise = T.raise(k), join = T.joins[k];
+    let bob = Math.sin(t * 2.4 + k * 1.7) * 4, jump = 0;
+    const lean = Math.sin(t * 1.3 + k) * 2;
+    const p = row?.[k], out = p && !p[5] && (fd.clip === 'rumble' || fd.clip === 'pepper');
+    if (t >= T.podium) {                                   // the winner jumps, everyone cheers
+      const tt = t - T.podium - B(1) - k * 0.06;
+      jump = tt > 0 ? Math.abs(Math.sin(tt * Math.PI / (k === winner ? 0.42 : 0.6))) * (k === winner ? 70 : 22) * Math.exp(-Math.max(0, tt - 2.6) * 2) : 0;
+    }
+    if (out) bob += 14;
+    const hy = 712 + bob - jump;
+    F.d.style.left = `${x}px`; F.d.style.top = `${hy}px`; F.d.style.transform = `rotate(${lean.toFixed(2)}deg)`;
+    // the phone rises into view when they scan, then moves with their egg
+    const up = stepR(t - raise, sp(14, .8));
+    // Right edge away from you rolls the egg right; top away from you rolls it up (js/play.js, axes()).
+    // Seen from behind the player, that is rotateY for x and rotateX for y.
+    let ry = 0, rx = 0, rz = 0, dy = 0;
+    if (p) {
+      ry = deg(p[1]); rx = -deg(p[2]);
+      const sw = (F.swings[fd.clip] || []).filter(f => f <= fd.f).pop();
+      if (sw != null) { const u = (fd.f - sw) / FPS; if (u < 0.4) { const a = Math.sin(Math.PI * clamp(u / 0.4)); ry = -45 * a; rz = -24 * a; } }
+      if (out) { rx = 30; dy = 30; ry = 0; }
+    }
+    if (t >= T.podium) rz = Math.sin(t * 9 + k) * (k === winner ? 10 : 6);
+    const feat = fd && fd.i != null && featured[fd.clip] === k, cut = fd?.i != null ? t - T.games - fd.i * T.clip * BEAT : 0;
+    const big = feat ? stepR(cut - 0.1, sp(16, .8)) * (1 - clamp((cut - T.clip * BEAT + 0.2) / 0.15)) : 0;
+    const py = 1090 - up * 300 + dy - jump * 1.1 + bob * 0.5 - big * 70;
+    F.ph.style.left = `${x + 92}px`; F.ph.style.top = `${py}px`; F.ph.style.opacity = clamp((t - raise + 0.02) / 0.06).toFixed(3);
+    F.ph.style.zIndex = feat ? 2 : 1;
+    F.ph.style.transform = `perspective(520px) scale(${(1 + 0.6 * big + (p?.[3] ? 0.04 : 0)).toFixed(3)}) rotateZ(${rz.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    if (p?.[9]) F.ctrl.style.background = p[9]; else F.ctrl.style.background = COLORS[k];
+    if (feat) link = { k, x: x + 92, y: py - 77 * (1 + 0.6 * big), egg: onTV(p[6], p[7]), r: p[8] * SC + 9, c: p[9] || COLORS[k], o: clamp((cut - 0.12) / 0.12) * (1 - clamp((cut - T.clip * BEAT + 0.2) / 0.12)) };
+    const st = t < join ? 'scan' : t < join + 0.55 ? 'ok' : (t >= T.podium + B(1) && k === winner) ? 'win' : 'ctrl';
+    for (const s of ['scan', 'ok', 'ctrl', 'win']) F[s].style.opacity = s === st ? 1 : 0;
+    F.sline.style.top = `${18 + 100 * (0.5 + 0.5 * Math.sin((t - raise) * 6))}px`;
+    F.btn.style.background = p?.[3] ? 'rgba(255,248,233,.9)' : 'rgba(255,248,233,.35)';
+    F.ctrl.style.filter = out ? 'grayscale(.8) brightness(.7)' : 'none';
+    // a name tag pops up when they join, then gets out of the way
+    F.tag.style.left = `${x - 70}px`; F.tag.style.top = `${hy - 58}px`;
+    show(F.tag, vis(t, join - 0.02, join + 1.9, 0.18, 30), `scale(${(0.6 + 0.4 * stepR(t - join, sp(20, .7))).toFixed(3)})`);
+  }
+  // the featured phone is linked to its egg on the TV
+  { const L1 = $('linkLine'), L2 = $('linkLine2'), R1 = $('ring'), R2 = $('ring2');
+    if (link && link.o > 0) {
+      const [ex, ey] = link.egg, dx = link.x - ex, dy = link.y - ey, dist = Math.hypot(dx, dy), ux = dx / dist, uy = dy / dist;
+      const sx = ex + ux * (link.r + 4), sy = ey + uy * (link.r + 4), mx = (sx + link.x) / 2 + 60, my = (sy + link.y) / 2;
+      const d = `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${link.x.toFixed(1)} ${link.y.toFixed(1)}`;
+      for (const [el, w, c] of [[L1, 11, '#120c28'], [L2, 5, link.c]]) { el.setAttribute('d', d); el.setAttribute('stroke', c); el.setAttribute('stroke-width', w); el.setAttribute('stroke-dasharray', '14 12'); el.setAttribute('stroke-dashoffset', (-t * 60).toFixed(1)); el.style.opacity = link.o; }
+      for (const [el, w, c] of [[R1, 11, '#120c28'], [R2, 5, link.c]]) { el.setAttribute('cx', ex.toFixed(1)); el.setAttribute('cy', ey.toFixed(1)); el.setAttribute('r', link.r.toFixed(1)); el.setAttribute('stroke', c); el.setAttribute('stroke-width', w); el.style.opacity = link.o; }
+    } else for (const el of [L1, L2, R1, R2]) el.style.opacity = 0;
+  }
+  for (const b of bubbles) { b.d.style.left = `${XS[b.k] - 40}px`; b.d.style.top = `${640 + Math.sin(t * 2.4 + b.k * 1.7) * 4}px`; show(b.d, vis(t, b.tin, b.tout), `scale(${(0.7 + 0.3 * stepR(t - b.tin, sp(18, .7))).toFixed(3)})`); }
+
+  // captions
+  for (const s of stepEls) show(s.d, vis(t, s.tin, s.tout));
+  for (const g of gameLines) show(g.d, vis(t, g.tin, g.tout, 0.1, 28));
+
+  // end card
+  const ec = clamp((t - TE.card) / 0.22);
+  $('end').style.opacity = ec.toFixed(3); $('end').style.visibility = ec > 0 ? 'visible' : 'hidden';
+  const me = stepR(t - TE.mark, sp(14, .72)); $('endMark').style.transform = `scale(${(0.4 + 0.6 * me).toFixed(3)}) rotate(${(-25 * (1 - me)).toFixed(2)}deg)`; $('endMark').style.opacity = clamp((t - TE.mark) / 0.06);
+  letters.forEach((s, i) => { const ti = TE.word + i * 0.0625, e = stepR(t - ti, sp(20, .78)); s.style.opacity = clamp((t - ti) / 0.05).toFixed(3); s.style.transform = `translateY(${((1 - e) * 70).toFixed(2)}px) scale(${(0.6 + 0.4 * e).toFixed(3)})`; });
+  show($('tagline'), vis(t, TE.tag, null));
+  chipEls.forEach((c, i) => show(c, vis(t, TE.chips + i * 0.25 - 0.04, null, 0.1, 30), `scale(${(0.7 + 0.3 * stepR(t - TE.chips - i * 0.25 + 0.04, sp(20, .72))).toFixed(3)})`));
+}
+
+await document.fonts.load('400 60px Titan'); await document.fonts.load('800 30px Nunito'); await document.fonts.ready;
+cues.sort((a, b) => a[0] - b[0]);
+Object.assign(window, { seek, DUR, BEAT, cues });
+await seek(0);
+window.READY = true;
+</script>
+</body>
+</html>

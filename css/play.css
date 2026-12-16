@@ -1,7 +1,7 @@
 /* The phone controller. Once you're in, the whole screen is your egg's colour, so you never need to look down. */
 :root { --c:#ffc21a }
 * { -webkit-tap-highlight-color:transparent }
-html, body { height:100%; overflow:hidden; overscroll-behavior:none; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
+html, body { height:100%; overflow:hidden; overscroll-behavior:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
 h2 { font:800 27.3px/.95 var(--display); letter-spacing:-.01em; margin:0; color:var(--yolk) }
 .small { text-align:center }
 .err { background:var(--red); color:var(--ink); font-weight:700; padding:10px 14px; font-size:15px; border-radius:14px }
@@ -9,7 +9,10 @@ button { width:100%; min-height:56px; font-size:18px }
 
 .screen { position:fixed; inset:0; display:none; flex-direction:column; padding:calc(20px + env(safe-area-inset-top)) 22px calc(20px + env(safe-area-inset-bottom)) }
 .screen.on { display:flex }
-#join, #perm { justify-content:center; gap:18px; max-width:460px; margin:0 auto; touch-action:manipulation }
+#join, #perm { gap:18px; max-width:460px; margin:0 auto; overflow:auto }
+#join > *, #perm > * { flex-shrink:0 }
+#join > :first-child, #perm > :first-child { margin-top:auto }
+#join > :last-child, #perm > :last-child { margin-bottom:auto }
 #join .logo { font-size:clamp(40px, 12.5vw, 60px); justify-content:center; margin-bottom:8px }
 form { display:grid; gap:14px }
 label { display:grid; gap:6px; font-size:15px; color:var(--dim) }
@@ -26,16 +29,21 @@ input:focus { outline:none; box-shadow:inset 0 0 0 3px var(--yolk) }
 #pad header { display:flex; justify-content:space-between; align-items:center; gap:10px }
 #pad header b { font:800 21.1px/1 var(--display); letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #status { background:var(--ink); color:var(--cream); padding:3px 12px; font-size:15px; font-weight:700; white-space:nowrap }
-#stage { flex:1; position:relative; display:grid; place-items:center; align-content:center; gap:4px }
-#avatar { width:min(52vw, 34vh); height:min(52vw, 34vh) }
-#ring { position:absolute; width:min(64vw, 42vh); height:min(64vw, 42vh); top:50%; left:50%; transform:translate(-50%, -58%) rotate(-90deg); pointer-events:none }
+#stage { flex:1; position:relative; display:grid; place-items:center; align-content:center; gap:4px; touch-action:none }
+#dial { position:relative; width:min(56vw, 36vh); aspect-ratio:1; display:grid; place-items:center; pointer-events:none }
+#avatar { width:88%; height:auto }
+#ring { position:absolute; width:100%; inset:0; transform:rotate(-90deg) }
+#pad.joystick #dial { width:min(38vw, 29vh); margin-left:52% }
+#stage { grid-template-columns:100%; grid-template-rows:auto; row-gap:12px }
+#big { position:relative; padding:4px 0; background:var(--c); pointer-events:none }
 #ring circle { fill:none; stroke:rgba(21,17,43,.45); stroke-width:5; stroke-dasharray:289; stroke-dashoffset:0 }
 #big { font:800 clamp(22.3px, 6.8vw, 34.7px)/.95 var(--display); letter-spacing:-.01em; text-align:center; color:var(--ink) }
 #pad.flash { animation:flash .25s }
 @keyframes flash { 50% { filter:brightness(1.6) } }
 #pad.dead { filter:grayscale(.75) brightness(.8) }
-#stick { position:absolute; left:0; top:0; bottom:0; width:58%; border-right:4px dashed rgba(21,17,43,.3) }
-#knob { position:absolute; width:96px; height:96px; margin:-48px 0 0 -48px; border-radius:50%; background:rgba(21,17,43,.25); border:5px solid rgba(21,17,43,.45); left:50%; top:50%; pointer-events:none }
+#stick { grid-row:1 / 2; position:absolute; left:0; top:0; bottom:0; width:50%; pointer-events:none }
+#knob { position:absolute; --size:min(24vw,19vh,96px); width:var(--size); height:var(--size); margin:calc(var(--size) / -2); border-radius:50%; background:rgba(21,17,43,.25); border:5px solid rgba(21,17,43,.45); left:50%; top:50%; pointer-events:none }
+#pad.joystick #dial::before { content:''; position:absolute; right:calc(50% + 26vw); height:95%; border-right:3px dashed rgba(21,17,43,.23) }
 #pad footer { display:grid; gap:10px }
 #pad .go { background:var(--ink); color:var(--cream); box-shadow:inset 0 -6px 0 rgba(255,255,255,.08) }
 #pad .ghost { background:rgba(21,17,43,.18); color:var(--ink); box-shadow:inset 0 0 0 3px rgba(21,17,43,.5) }
@@ -75,3 +83,67 @@ input, select, #meter, #meter i, .finder, #diag { border-radius:14px }
 #emoteBar .row4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px }
 #emoteBar button { font:400 30px/1 system-ui; min-height:60px; padding:0; background:rgba(21,17,43,.18); box-shadow:inset 0 0 0 3px rgba(21,17,43,.5) }
 #emoteBar p { text-align:center; font-size:14px; font-weight:700; margin-bottom:6px }
+
+#pad { overflow:auto; padding-inline:max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)) }
+#pad footer { flex-shrink:0 }
+#calBtn[hidden] + #modeBtn { grid-column:1 / -1 }
+.overlay { overflow:auto; align-content:safe center }
+
+@media (max-height:700px) {
+  #pad { padding-block:max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom)) }
+  #pad footer { gap:6px }
+  #pad button, #pad select { min-height:46px; padding:8px; font-size:15px }
+  #dial { width:min(46vw, 26vh) }
+  #big { font-size:21px }
+  #pad.hot #big { font-size:30px }
+}
+
+@media (orientation:landscape) and (max-height:550px) {
+  #pad.on { display:grid; grid-template-columns:1fr auto; grid-template-rows:auto 1fr auto; column-gap:14px }
+  #pad header, #diag { grid-column:1 / -1 }
+  #stage { grid-column:1; grid-row:2 / 4 }
+  #pad.joystick #dial::before { display:none }
+  #pad footer { grid-column:2; width:min(46vw,360px); align-self:center }
+  #pad footer .row { gap:6px }
+  #pad footer button, #pad select { font-size:14px; min-height:44px }
+  #pad #big { font-size:clamp(18px,5.5vh,28px) }
+  #motionBtn { margin-top:2px }
+  #join, #perm { gap:10px }
+  #join .logo, .tiltpic { display:none }
+  #join form { grid-template-columns:1fr 1fr }
+  #joinErr, #joinBtn { grid-column:1 / -1 }
+}
+
+#join .logo { margin-bottom:16px }
+#join form label { font-weight:900; color:var(--cream) }
+#joinHint { display:flex; align-items:center; gap:12px }
+#joinHint::before, #joinHint::after { content:""; height:1px; background:var(--line); flex:1 }
+#joinBtn { margin-top:6px }
+#pad {
+  background-image:radial-gradient(ellipse at 50% 30%,#ffffff45,transparent 62%), radial-gradient(#17102e12 1px,transparent 1.5px);
+  background-size:auto,13px 13px;
+}
+#status { font-weight:900; padding:6px 14px }
+#big { background:none; line-height:1.15; text-wrap:balance; overflow-wrap:anywhere }
+#dial { border-radius:50%; background:#ffffff2b; box-shadow:0 5px 0 #17102e25 }
+#ring circle { stroke:#17102ea6; stroke-width:5 }
+#pad.watching #ring { display:none }
+#knob {
+  background:radial-gradient(circle at 48% 32%,#554283,#2c1d4c 75%); color:#fff8e9;
+  border:3px solid #1b1334; box-shadow:inset 0 4px #ffffff30,0 6px 0 #18122c,0 8px 14px #17102e77,0 0 0 10px #17102e45,0 0 0 14px #17102e25;
+}
+#knob::after { content:""; position:absolute; inset:33%; border-radius:50%; background:#21173e; box-shadow:0 2px #ffffff30,inset 0 4px 3px #15112b77 }
+#knob svg { width:100%; height:100% }
+#pad .ghost, #pad select, #emoteBar button { background-color:#ffffff36; box-shadow:inset 0 0 0 2px #17102ea8,inset 0 -4px #17102e30 }
+#pad select { color-scheme:light; font:900 16px var(--body); padding-inline:8px }
+#pad #motionBtn { background:var(--ink); color:var(--cream) }
+#endBar { margin-top:10px; grid-template-columns:1fr 1fr }
+#saveResult { grid-column:1 / -1; font:900 17px var(--body) }
+#endBar button { padding:8px; font-size:16px }
+@media (orientation:landscape) and (max-height:550px) {
+  #pad #dial { width:min(23vw,29vh) }
+  #pad select { font-size:14px }
+  #endBar { margin-top:4px }
+  #pad #emoteBar button { font-size:24px }
+  #pad #emoteBar { gap:0 }
+}

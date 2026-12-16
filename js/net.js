@@ -27,17 +27,28 @@ class PeerHost extends Emitter {
   start() {
     const peer = new Peer(PREFIX + this.code, { debug: 0 });
     this.peer = peer;
-    peer.on('open', () => { this.tries = 0; this.emit('ready', this.code); });
+    let retry;
+    const recover = () => {
+      if (retry || this.peer !== peer) return;
+      retry = setTimeout(() => {
+        retry = null;
+        if (this.peer !== peer || peer.open) return;
+        if (peer.destroyed) this.start();
+        else if (peer.disconnected) peer.reconnect();
+      }, 2000);
+    };
+    peer.on('open', () => { clearTimeout(retry); retry = null; this.tries = 0; this.emit('ready', this.code); });
     peer.on('connection', c => this.attach(c));
-    peer.on('disconnected', () => { if (!peer.destroyed) setTimeout(() => peer.reconnect(), 1000); });
+    peer.on('disconnected', recover);
     peer.on('error', err => {
       if (err.type === 'unavailable-id') {
         // After a host refresh the signalling server can hold the old id for a few seconds.
-        peer.destroy();
+        this.peer = null; clearTimeout(retry); peer.destroy();
         if (++this.tries < 6) setTimeout(() => this.start(), 1500);
         else this.emit('error', 'id-taken');
       } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
         this.emit('error', 'network');
+        recover();
       } else if (err.type !== 'peer-unavailable') {
         console.warn('peer error', err.type);
       }
@@ -45,19 +56,29 @@ class PeerHost extends Emitter {
   }
   attach(c) {
     const { pid, ch } = c.metadata || {};
-    if (!pid) return c.close();
+    if (typeof pid !== 'string' || !/^[a-z0-9]{1,32}$/.test(pid) || !['ctl', 'fast'].includes(ch)) return c.close();
     c.on('open', () => {
-      const rec = this.conns.get(pid) || {};
-      if (rec[ch] && rec[ch] !== c) try { rec[ch].close(); } catch {}
-      rec[ch] = c; this.conns.set(pid, rec);
-      if (ch === 'ctl') this.emit('join', pid, c.metadata.meta || {});
+      const old = this.conns.get(pid);
+      if (ch === 'fast') {
+        if (!old || old.ctl.peer !== c.peer) return c.close();
+        old.fast?.close();
+        old.fast = c;
+        return;
+      }
+      // Install the new pair first so a late close cannot evict a rejoined phone.
+      this.conns.set(pid, { ctl: c });
+      old?.fast?.close(); old?.ctl.close();
+      this.emit('join', pid, c.metadata.meta || {});
     });
-    c.on('data', m => this.emit('msg', pid, m));
+    c.on('data', m => {
+      if (this.conns.get(pid)?.[ch] !== c || (ch === 'fast' && m?.t !== 'i')) return;
+      this.emit('msg', pid, m);
+    });
     c.on('close', () => {
       const rec = this.conns.get(pid);
       if (rec && rec[ch] === c) {
         delete rec[ch];
-        if (ch === 'ctl') { this.conns.delete(pid); this.emit('leave', pid); }
+        if (ch === 'ctl') { this.conns.delete(pid); rec.fast?.close(); this.emit('leave', pid); }
       }
     });
     c.on('error', () => {});
@@ -98,24 +119,24 @@ class PeerPhone extends Emitter {
     Object.assign(this, { code, pid, meta, isOpen: false, dead: false });
     this.peer = new Peer({ debug: 0 });
     this.peer.on('open', () => this.dial());
-    this.peer.on('disconnected', () => { if (!this.peer.destroyed) setTimeout(() => this.peer.reconnect(), 1000); });
     this.peer.on('error', err => {
-      if (err.type === 'peer-unavailable') this.emit('error', 'no-room');
-      else if (['network', 'server-error', 'socket-error'].includes(err.type)) this.emit('error', 'network');
+      if (err.type === 'peer-unavailable' && !this.isOpen) this.emit('error', 'no-room');
+      else if (!this.isOpen) this.emit('error', 'network');
     });
   }
   dial() {
     if (this.dead) return;
     const id = PREFIX + this.code;
     this.ctl = this.peer.connect(id, { reliable: true, serialization: 'json', metadata: { pid: this.pid, ch: 'ctl', meta: this.meta } });
-    this.fastc = this.peer.connect(id, { reliable: false, serialization: 'json', metadata: { pid: this.pid, ch: 'fast' } });
-    this.ctl.on('open', () => { this.isOpen = true; this.emit('open'); });
+    this.ctl.on('open', () => {
+      this.isOpen = true; this.emit('open');
+      this.fastc = this.peer.connect(id, { reliable: false, serialization: 'json', metadata: { pid: this.pid, ch: 'fast' } });
+      this.fastc?.on('error', () => {}); // inputs fall back to the control channel
+    });
     this.ctl.on('data', m => this.emit('msg', m));
     this.ctl.on('close', () => { if (this.isOpen) { this.isOpen = false; this.emit('close'); } });
     this.ctl.on('error', () => {});
-    this.fastc.on('error', () => {});
   }
-  redial() { try { this.ctl?.close(); this.fastc?.close(); } catch {} this.isOpen = false; if (this.peer.open) this.dial(); else this.peer.reconnect(); }
   send(m) { if (this.ctl?.open) try { this.ctl.send(m); } catch {} }
   fast(m) { const c = this.fastc?.open ? this.fastc : this.ctl; if (c?.open) try { c.send(m); } catch {} }
   destroy() { this.dead = true; try { this.peer.destroy(); } catch {} }
@@ -133,13 +154,17 @@ class LocalPhone extends Emitter {
       else if (kind === 'kick') { this.isOpen = false; this.emit('close'); }
       else if (kind === 'msg') this.emit('msg', m);
     };
-    this.redial();
-    addEventListener('pagehide', () => this.bc.postMessage({ from: pid, to: 'host', kind: 'bye' }));
+    this.bc.postMessage({ from: pid, to: 'host', kind: 'hello', meta });
+    this.leave = () => this.bc.postMessage({ from: pid, to: 'host', kind: 'bye' });
+    addEventListener('pagehide', this.leave);
   }
-  redial() { this.bc.postMessage({ from: this.pid, to: 'host', kind: 'hello', meta: this.meta }); }
   send(m) { this.bc.postMessage({ from: this.pid, to: 'host', kind: 'msg', m }); }
   fast(m) { this.send(m); }
-  destroy() { this.bc.postMessage({ from: this.pid, to: 'host', kind: 'bye' }); this.bc.close(); }
+  destroy() {
+    if (!this.bc) return;
+    removeEventListener('pagehide', this.leave);
+    this.leave(); this.bc.close(); this.bc = null;
+  }
 }
 
 /* ---------------- helpers ---------------- */
@@ -148,9 +173,9 @@ export const newCode = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(
 export const cleanCode = s => (s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
+let lock;
 export async function keepAwake() {
-  let lock = null;
-  const get = async () => { try { if (document.visibilityState === 'visible' && 'wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch {} };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') get(); });
-  await get();
+  document.addEventListener('visibilitychange', keepAwake);
+  if (document.hidden || (lock && !lock.released) || !navigator.wakeLock) return;
+  try { lock = await navigator.wakeLock.request('screen'); } catch {}
 }

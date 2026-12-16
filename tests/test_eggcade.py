@@ -1,0 +1,678 @@
+"""Offline browser regressions. Run with python3 -m unittest discover -s tests."""
+import base64
+import mimetypes
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "http://localhost:8765/"
+
+
+def local_file(route):
+    url = urlsplit(route.request.url)
+    path = (ROOT / url.path.lstrip("/")).resolve()
+    if url.netloc == "localhost:8765" and ROOT in path.parents and path.is_file():
+        route.fulfill(body=path.read_bytes(), content_type=mimetypes.guess_type(str(path))[0])
+    else:
+        route.abort()
+
+
+class Eggcade(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def setUp(self):
+        self.context = self.browser.new_context(viewport={"width": 1280, "height": 720})
+        self.context.route("**/*", local_file)
+        self.context.set_default_timeout(4500)
+        self.errors = []
+        self.context.on("weberror", lambda error: self.errors.append(str(error.error)))
+
+    def tearDown(self):
+        self.context.close()
+        self.assertEqual(self.errors, [])
+
+    def host(self, local=True):
+        page = self.context.new_page()
+        page.goto(BASE + ("host.html?local=1" if local else "host.html"))
+        page.wait_for_function("!!window.__joinUrl")
+        page.click("#open")
+        return page
+
+    def join(self, h, name="Sam", init=""):
+        phone = self.context.new_page()
+        phone.set_viewport_size({"width": 375, "height": 667})
+        if init:
+            phone.add_init_script(init)
+        phone.goto(h.evaluate("__joinUrl"))
+        phone.fill("#name", name)
+        phone.click("#joinBtn")
+        return phone
+
+    def test_dash_tracks_partial_input_and_respects_cooldown(self):
+        result = self.host().evaluate("""() => {
+          const x = __game, p = x.addBot();
+          p.bot = false;
+          return [.25, .5, .8, 1, -.8].map(dx => {
+            Object.assign(p, {cd:0, vx:0, vy:0, x:dx*100, y:0, in:{x:dx, y:0, t:performance.now()}});
+            x.api.tryDash(p); x.api.tryDash(p);
+            return Math.round(p.vx);
+          });
+        }""")
+        self.assertEqual(result, [680, 680, 680, 680, -680])
+
+    def test_last_phone_leaves_tennis(self):
+        h = self.host()
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.click('[data-g="tennis"]')
+        h.click("#start")
+        p.close()
+        q.close()
+        h.wait_for_function("[...__game.players.values()].every(p => !p.connected)")
+        h.evaluate("__game.run(130)")
+        self.assertEqual(h.evaluate("__game.phase"), "lobby")
+        self.assertTrue(h.is_visible("#bot"))
+
+    def test_no_disconnected_champion(self):
+        h = self.host()
+        scores = h.evaluate("""() => {
+          const x=__game;
+          x.setPicked('chef');
+          const p=x.addBot(); x.addBot(); x.addBot();
+          x.startMatch(); x.run(6);
+          Object.assign(p,{bot:false, connected:false, x:510});
+          x.run(.1);
+          return p.score;
+        }""")
+        self.assertEqual(scores, 0)
+
+    def test_midround_join_preserves_active_bots(self):
+        h = self.host()
+        h.evaluate("""() => {
+          const x=__game;
+          x.setPicked('curling');
+          for(let i=0;i<8;i++) x.addBot();
+          x.startMatch(); x.run(7);
+        }""")
+        p = self.join(h)
+        p.wait_for_selector("#me:text('Sam')")
+        self.assertTrue(h.evaluate("__game.G.order.every(p => __game.players.has(p.pid))"))
+        h.evaluate("__game.run(65)")
+        self.assertTrue(h.evaluate("[...__game.players.values()].some(p => p.name==='Sam' && !p.spectator)"))
+        self.assertEqual(h.evaluate("__game.players.size"), 8)
+
+    def test_joystick_does_not_prompt_for_motion(self):
+        h = self.host()
+        p = self.join(h, init="""window.asked=0;
+          DeviceOrientationEvent.requestPermission=async()=>{window.asked++;return 'denied'}""")
+        p.click("#stickBtn")
+        p.click("#readyBtn")
+        self.assertEqual(p.evaluate("asked"), 0)
+        self.assertNotIn("tilt", p.inner_text("#big").lower())
+
+    def test_storage_blocked(self):
+        h = self.host()
+        p = self.join(h, init="""for(const k of ['sessionStorage','localStorage'])
+          Object.defineProperty(window,k,{get(){throw new DOMException('blocked','SecurityError')}})""")
+        self.assertEqual(p.input_value("#room"), h.inner_text("#code").replace("\n",""))
+        p.wait_for_selector("#addBotBtn")
+
+    def test_lobby_description_has_room(self):
+        h = self.host()
+        h.click('[data-g="rotten"]')
+        h.evaluate("for(let i=0;i<8;i++)document.querySelector('#bot').click()")
+        self.assertTrue(h.evaluate("blurb.offsetHeight >= blurb.scrollHeight - 1"))
+
+    def test_start_screen_owns_focus(self):
+        h = self.context.new_page()
+        h.goto(BASE + "host.html?local=1")
+        if h.evaluate("document.activeElement === document.body"):
+            h.keyboard.press("Tab")
+        self.assertEqual(h.evaluate("document.activeElement.id"), "open")
+        h.keyboard.press("Enter")
+        self.assertTrue(h.evaluate("document.activeElement.matches('#games button')"))
+
+    def test_landscape_controls_accessible(self):
+        h = self.host()
+        p = self.join(h)
+        p.click("#addBotBtn")
+        p.wait_for_selector("#startBtn")
+        p.set_viewport_size({"width":667,"height":375})
+        for selector in ["#modeBtn", "#gameSel", "#addBotBtn", "#startBtn"]:
+            rect = p.locator(selector).bounding_box()
+            self.assertLessEqual(rect["y"] + rect["height"], 375, selector)
+
+    def test_sudden_death_cannot_stall(self):
+        h = self.host()
+        self.assertLess(h.evaluate("""() => {
+          const x=__game; const a=x.addBot(), b=x.addBot();
+          a.bot=b.bot=false;
+          x.startMatch(); x.run(6);
+          a.x=-40; b.x=40; a.y=b.y=0;
+          x.run(80); return x.api.playT;
+        }"""), 70)
+
+    def test_offline_then_retry(self):
+        # Use real PeerJS and RTC data channels. Replace only public signaling and ICE servers.
+        self.context.add_init_script(path=ROOT / "tests" / "signaling.js")
+        h = self.host(local=False)
+        p = self.context.new_page()
+        p.goto(h.evaluate("__joinUrl"))
+        p.evaluate("window.offline = true")
+        p.click("#joinBtn")
+        p.wait_for_selector("#wait")
+        p.evaluate("window.offline = false")
+        p.wait_for_selector("#addBotBtn", timeout=9000)
+        p.keyboard.down("d")
+        h.wait_for_function("[...__game.players.values()].some(p => p.in.x===1)")
+        p.keyboard.up("d")
+        p.reload()
+        p.click("#joinBtn")
+        p.wait_for_selector("#addBotBtn")
+        self.assertEqual(h.evaluate("__game.players.size"), 1)
+
+    def test_all_eight_seats_fit_at_720p(self):
+        h = self.host()
+        h.click('[data-g="rotten"]')
+        h.evaluate("for(let i=0;i<8;i++)document.querySelector('#bot').click()")
+        self.assertTrue(h.evaluate("""document.querySelector('#list').getBoundingClientRect().bottom
+           <= document.querySelector('.row').getBoundingClientRect().top"""))
+
+    def test_controller_text_clear_of_dial(self):
+        h = self.host()
+        p = self.join(h, init="localStorage.setItem('yolk-mode','stick')")
+        p.wait_for_selector("#addBotBtn")
+        for w, height in [(375, 667), (667, 375), (390, 844)]:
+            p.set_viewport_size({"width":w, "height":height})
+            self.assertTrue(p.evaluate("""() => {
+              const box = s => document.querySelector(s).getBoundingClientRect();
+              return box('#knob').right <= box('#avatar').left && box('#ring').bottom <= box('#big').top;
+            }"""), (w, height))
+
+    def test_prefilled_link_goes_straight_to_form(self):
+        h = self.host()
+        p = self.context.new_page()
+        p.goto(h.evaluate("__joinUrl"))
+        self.assertTrue(p.is_visible("#name"))
+        self.assertTrue(p.is_visible("#room"))
+        self.assertFalse(p.is_visible("#scanBtn"))
+
+    def test_roles_hidden_in_preview_and_from_spectators(self):
+        h = self.host()
+        h.click('[data-g="rotten"]')
+        shown = h.evaluate("""() => {
+          const ctx = document.querySelector('canvas').getContext('2d');
+          const words = [];
+          const fill = ctx.fillText;
+          ctx.fillText = text => words.push(text);
+          __game.GAMES.rotten.drawTop(__game.api, ctx, 0);
+          ctx.fillText = fill;
+          return words;
+        }""")
+        self.assertFalse(shown)
+        h.evaluate("__game.addBot(); __game.addBot(); __game.startMatch(); __game.run(6)")
+        p = self.join(h)
+        p.wait_for_selector("#me:text('Sam')")
+        self.assertNotIn(p.inner_text("#status"), ["Fresh", "Rotten 🤢"])
+
+    def test_rejoin_resumes_same_round_and_score(self):
+        h = self.host()
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.click('#start')
+        h.evaluate("__game.run(6); [...__game.players.values()][0].score=1")
+        q.reload()
+        h.wait_for_function("[...__game.players.values()].some(p=>!p.connected)")
+        before = h.evaluate("__game.api.playT")
+        h.evaluate("__game.run(3)")
+        self.assertEqual(h.evaluate("__game.api.playT"), before)
+        q.click("#joinBtn")
+        q.wait_for_selector("#startBtn", state="hidden")
+        h.wait_for_function("[...__game.players.values()].every(p=>p.connected)")
+        h.evaluate("__game.run(.5)")
+        self.assertGreater(h.evaluate("__game.api.playT"), before)
+        self.assertEqual(h.evaluate("__game.players.size"), 2)
+        p.wait_for_function("document.querySelector('#status').textContent.includes('1/3')")
+
+    def test_out_of_order_input_does_not_reverse_direction(self):
+        h = self.host()
+        h.evaluate("""() => {
+          window.channel = new BroadcastChannel("eggcade-v1-"+new URL(__joinUrl).searchParams.get("room"));
+          const send = m => channel.postMessage({from:'test',to:'host',...m});
+          send({kind:'hello',meta:{name:'Test'}});
+          send({kind:'msg',m:{t:'i',seq:4,x:1,y:0}});
+          send({kind:'msg',m:{t:'i',seq:3,x:-1,y:0}});
+          send({kind:'msg',m:{t:'ready',v:true}});
+        }""")
+        h.wait_for_function("__game.players.get('test')?.ready")
+        self.assertEqual(h.evaluate("__game.players.get('test').in.x"), 1)
+
+    def test_rtc_one_tap_adds_only_one_bot(self):
+        self.context.add_init_script(path=ROOT / "tests" / "signaling.js")
+        h = self.host(local=False)
+        p = self.join(h)
+        p.click("#addBotBtn")
+        h.wait_for_function("__game.players.size >= 2")
+        self.assertEqual(h.evaluate("__game.players.size"), 2)
+
+    def test_joystick_returns_home_after_drag(self):
+        h = self.host()
+        p = self.join(h, init="localStorage.setItem('yolk-mode','stick')")
+        p.wait_for_selector("#addBotBtn")
+        origin = p.locator("#knob").bounding_box()
+        p.mouse.move(65, 130)
+        p.mouse.down()
+        p.mouse.move(95, 130)
+        h.wait_for_function("[...__game.players.values()][0].in.x === .5")
+        p.mouse.up()
+        h.wait_for_function("[...__game.players.values()][0].in.x === 0")
+        self.assertEqual(origin, p.locator("#knob").bounding_box())
+
+    def test_ninth_player_can_exit_after_rejection(self):
+        h = self.host()
+        h.evaluate("for(let i=0;i<8;i++)__game.addBot().bot=false")
+        p = self.join(h)
+        p.wait_for_selector("#joinErr")
+        self.assertIn("full", p.inner_text("#joinErr"))
+        p.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))")
+        self.assertEqual(h.evaluate("__game.players.size"), 8)
+
+    def test_rematch_without_opponent_returns_to_lobby(self):
+        h = self.host()
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.evaluate("""() => {
+          const x=__game;
+          x.startMatch(); x.run(6);
+          const [a,b] = [...x.players.values()];
+          a.score=2; b.x=500; x.run(.1);
+        }""")
+        p.wait_for_selector("#againBtn")
+        q.close()
+        h.wait_for_function("[...__game.players.values()].some(p=>!p.connected)")
+        p.click("#againBtn")
+        h.wait_for_selector("#lobby:not(.away)")
+        self.assertTrue(h.is_disabled("#start"))
+
+    def test_host_recovers_after_signaling_failure(self):
+        self.context.add_init_script(path=ROOT / "tests" / "signaling.js")
+        h = self.context.new_page()
+        h.add_init_script("window.offline=true")
+        h.goto(BASE + "host.html")
+        h.click("#open")
+        h.wait_for_selector("#toast")
+        h.evaluate("window.offline=false")
+        h.wait_for_function("!!window.__joinUrl", timeout=8500)
+        self.assertEqual(len(h.text_content("#code")), 4)
+
+    def test_rapid_passes_cannot_keep_pepper_alive_forever(self):
+        h = self.host()
+        self.assertTrue(h.evaluate("""() => {
+          const x=__game;
+          x.setPicked('pepper');
+          for(let i=0;i<3;i++) x.addBot().bot=false;
+          x.startMatch(); x.run(7);
+          const k=x.G.peppers[0], players=x.api.eggs();
+          for(let turn=0;turn<30 && x.G.peppers.includes(k);turn++){
+            const next=players[(players.indexOf(k.holder)+1)%3];
+            x.game.onBump(x.api, k.holder, next);
+            x.run(1);
+          }
+          return !x.G.peppers.includes(k);
+        }"""))
+
+    def test_hidden_host_pauses_and_resumes_controller(self):
+        h = self.host()
+        p = self.join(h)
+        p.click("#addBotBtn")
+        h.click("#start")
+        h.evaluate("""() => {
+          __game.run(6);
+          Object.defineProperty(document,'hidden',{configurable:true,value:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        p.wait_for_function("document.querySelector('#status').textContent === 'Paused'")
+        time = h.evaluate("__game.api.playT")
+        h.evaluate("""() => {
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        h.wait_for_function(f"__game.api.playT > {time}")
+        p.wait_for_function("document.querySelector('#status').textContent !== 'Paused'")
+
+    def test_tap_only_curling_explains_both_actions(self):
+        h = self.host()
+        p = self.join(h)
+        p.click("#addBotBtn")
+        h.click('[data-g="curling"]')
+        h.click('#start')
+        p.wait_for_function("document.querySelector('#status').textContent === 'Egg Curling' && document.querySelector('#lobbyBar').hidden")
+        self.assertNotIn("swing", p.inner_text("#big").lower())
+
+    def test_lineup_to_preselected_lobby(self):
+        p = self.context.new_page()
+        p.goto(BASE + "index.html")
+        self.assertEqual(p.locator("#games button").count(), 8)
+        p.get_by_role("button", name="Tomato Tennis").click()
+        self.assertIn("Tomato Tennis", p.inner_text("dialog[open]"))
+        url = p.get_by_role("dialog").get_by_role("link", name="Host a game").get_attribute("href")
+        p.goto(BASE + url + "&local=1")
+        p.wait_for_function("!!window.__joinUrl")
+        self.assertTrue(p.is_visible("[data-g=tennis].on"))
+
+    def test_solo_race_and_replay(self):
+        h = self.context.new_page()
+        h.goto(BASE + "index.html")
+        self.assertTrue(h.is_visible("a[href*='solo']"))
+        h.click("a[href*='solo']")
+        h.wait_for_function("window.__game?.phase==='countdown'")
+        self.assertEqual(h.evaluate("__game.game.id"), "chef")
+        self.assertEqual(h.evaluate("__game.players.size"), 3)
+        h.evaluate("__game.run(6)")
+        h.keyboard.down("Space")
+        h.evaluate("__game.run(1)")
+        h.keyboard.up("Space")
+        self.assertGreater(h.evaluate("__game.players.get('solo').x"), -480)
+        h.evaluate("__game.run(65)")
+        h.click("#again")
+        self.assertEqual(h.evaluate("__game.phase"), "countdown")
+
+    def test_tied_winners_can_save_result_without_room_details(self):
+        h = self.host()
+        p = self.join(h, "Sam")
+        p.click("#addBotBtn")
+        h.evaluate("""() => {
+          const x=__game; x.setPicked('crumbs'); x.startMatch(); x.run(6);
+          x.G.time=0; x.G.crumbs=[]; x.G.spawn=10;
+          for (const p of x.players.values()) {p.crumbs=5; p.score=2;}
+          x.run(.1);
+        }""")
+        self.assertEqual(h.locator(".podium [data-place='1']").count(), 2)
+        p.wait_for_selector("#saveResult")
+        with p.expect_download() as download:
+            p.click("#saveResult")
+        self.assertTrue(download.value.path().read_bytes().startswith(b'\x89PNG'))
+        self.assertNotIn("room=", p.inner_text("#endBar"))
+        h.click("#tolobby")
+        self.assertFalse(h.is_visible(".podium"))
+
+    def test_portrait_solo_release_and_freeze_signal(self):
+        mobile = self.browser.new_context(viewport={"width":390,"height":844}, has_touch=True)
+        self.addCleanup(mobile.close)
+        mobile.route("**/*", local_file)
+        h = mobile.new_page()
+        h.goto(BASE + "host.html?solo")
+        h.wait_for_function("window.__game?.phase==='countdown'")
+        h.evaluate("__game.run(6)")
+        h.tap("#run")
+        self.assertFalse(h.locator("#run").evaluate("b => b.classList.contains('held')"))
+        h.evaluate("__game.G.t = __game.G.len; __game.run(.1)")
+        self.assertIn("FREEZE", h.inner_text("#hud"))
+        self.assertIn("Release", h.inner_text("#run"))
+        h.evaluate("__game.run(3.6)")
+        self.assertIn("GO", h.inner_text("#hud"))
+        self.assertFalse(h.evaluate("!!window.__joinUrl"))
+
+    def test_tv_join_code_can_be_enlarged_again(self):
+        h = self.host()
+        h.wait_for_selector('#invite svg')
+        size = h.locator('#invite svg').bounding_box()
+        self.assertGreater(min(size['width'],size['height']), 200)
+        # Decode the rendered pixels, including the white quiet zone.
+        h.add_script_tag(url=BASE + "vendor/jsQR.js")
+        png = base64.b64encode(h.locator('#largeQR').screenshot()).decode()
+        decoded = h.evaluate("""async src => {
+            const img=new Image();
+            img.src='data:image/png;base64,'+src;
+            await img.decode();
+            const cv=document.createElement('canvas');
+            const w=cv.width=img.width, height=cv.height=img.height;
+            const g=cv.getContext('2d');
+            g.drawImage(img,0,0);
+            return jsQR(g.getImageData(0,0,w,height).data,w,height)?.data;
+        }""", png)
+        self.assertEqual(decoded,h.evaluate('window.__joinUrl'))
+        p = self.join(h)
+        p.wait_for_selector("#addBotBtn")
+        self.assertFalse(h.is_visible('#invite'))
+        h.click('#qr')
+        self.assertTrue(h.is_visible('#invite'))
+        h.keyboard.press('Escape')
+        self.assertFalse(h.is_visible('#invite'))
+
+    def test_eight_tied_winners_and_native_share(self):
+        h = self.host()
+        h.evaluate("""() => {
+          const x=__game;
+          window.shared=[];
+          Object.defineProperties(navigator, {
+            canShare: { value:({files})=>files.length===1 },
+            share: { value:async ({files})=>window.shared.push(files[0].name) }
+          });
+          for (let i=0; i<8; i++) x.addBot();
+          x.setPicked('crumbs'); x.startMatch(); x.run(6);
+          x.G.time=0; x.G.crumbs=[]; x.G.spawn=10;
+          let i=0;
+          for (const p of x.players.values()) {
+            p.name='W'.repeat(13) + i++; p.crumbs=5; p.score=1;
+          }
+          x.run(.1);
+        }""")
+        self.assertEqual(h.locator(".podium [data-place='1']").count(), 8)
+        h.wait_for_function("document.querySelector('#saveResult').innerText.includes('Share')")
+        self.assertEqual(h.evaluate("window.shared"), [])
+        self.assertTrue(h.evaluate("""() => {
+            const panel=document.querySelector('#result');
+            return panel.scrollWidth===panel.clientWidth &&
+              document.querySelector('#saveResult').getBoundingClientRect().bottom<=innerHeight;
+        }"""))
+        h.click('#saveResult')
+        self.assertEqual(h.evaluate("window.shared"), ['eggcade.png'])
+
+    def test_practice_every_cover_plays_its_own_game_without_a_room(self):
+        h = self.context.new_page()
+        for index, game in enumerate(("rumble","tennis","rotten","chef","curling","butter","pepper","crumbs")):
+            with self.subTest(game=game):
+                h.goto(BASE + "index.html")
+                link = h.locator(f"dialog a[href*='solo'][href*='game={game}']")
+                h.locator("#games button").nth(index).click()
+                self.assertTrue(link.is_visible())
+                link.click()
+                h.wait_for_function("window.__game?.phase==='countdown'")
+                self.assertEqual(h.evaluate("__game.game.id"), game)
+                self.assertFalse(h.evaluate("!!window.__joinUrl"))
+                h.evaluate("__game.run(6)")
+                self.assertTrue(h.is_visible("#run"))
+                self.assertNotIn('phone', h.inner_text('#hud').lower())
+                h.evaluate("__game.run(180)")
+                self.assertEqual(h.evaluate("__game.phase"), "matchEnd")
+                self.assertTrue(h.is_visible("#again"))
+
+    def test_practice_roll_drag_dash_and_release_on_blur(self):
+        h = self.context.new_page()
+        h.goto(BASE + "host.html?solo&game=crumbs")
+        self.assertTrue(h.is_visible('#steer'))
+        h.evaluate("__game.run(6)")
+        h.keyboard.down("ArrowLeft")
+        h.evaluate("__game.run(.1)")
+        self.assertLess(h.evaluate("__game.players.get('solo').vx"), 0)
+        h.keyboard.press("Space")
+        self.assertGreater(h.evaluate("__game.players.get('solo').cd"), 0)
+        h.evaluate("window.dispatchEvent(new Event('blur')); __game.run(.1)")
+        self.assertEqual(h.evaluate("__game.players.get('solo').lastIn.x"), 0)
+        r = h.locator("#steer").bounding_box()
+        h.mouse.move(r['x']+r['width']/2, r['y']+r['height']/2)
+        h.mouse.down()
+        h.mouse.move(r['x']+r['width']/2, r['y']+r['height'])
+        h.evaluate("__game.run(.1)")
+        self.assertGreater(h.evaluate("__game.players.get('solo').lastIn.y"), .5)
+        h.mouse.up()
+        h.evaluate("__game.run(.1)")
+        self.assertEqual(h.evaluate("__game.players.get('solo').lastIn.y"), 0)
+
+    def test_practice_curling_locks_both_stages(self):
+        h = self.context.new_page()
+        h.goto(BASE + "host.html?solo&game=curling")
+        self.assertEqual(h.evaluate("__game.game.id"), 'curling')
+        h.evaluate("__game.run(7.1)")
+        self.assertEqual(h.evaluate("__game.G.cur.pid"), 'solo')
+        h.click('#run')
+        self.assertEqual(h.evaluate("__game.G.stage"), 'power')
+        h.evaluate("__game.run(.45)")
+        h.keyboard.press('Space')
+        self.assertEqual(h.evaluate("__game.G.stage"), 'slide')
+
+    def test_practice_tennis_can_serve_and_return(self):
+        h = self.context.new_page()
+        h.goto(BASE + "host.html?solo&game=tennis")
+        self.assertEqual(h.evaluate("__game.game.id"), 'tennis')
+        h.evaluate("__game.run(6.4)")
+        h.click("#run")
+        self.assertEqual(h.evaluate("__game.G.rally"), 1)
+        h.evaluate("""() => {
+          const x=__game; x.G.botAt=x.G.ball.T;
+          x.run(x.G.ball.T-x.G.ball.t+.03);
+          x.run(x.G.ball.T-x.G.ball.t-.08);
+        }""")
+        h.keyboard.press("Space")
+        self.assertEqual(h.evaluate("__game.G.rally"), 3)
+
+    def test_tennis_waits_for_the_hit_window(self):
+        h = self.host()
+        self.assertEqual(h.evaluate("""() => {
+          const x=__game; x.setPicked('tennis');
+          x.addBot(); x.addBot(); x.startMatch(); x.run(6);
+          const g=x.G, serve=g.hitter;
+          const hot=()=>!!x.game.status(x.api,g.hitter).hot;
+          const cues=[hot()];
+          x.run(.3); cues.push(hot());
+          x.game.onSwing(x.api,serve,.5,false); cues.push(hot());
+          g.botAt=null; x.run(g.ball.T-.15); cues.push(hot());
+          return cues;
+        }"""), [False, True, False, True])
+
+    def test_butter_overtime_center_is_a_draw(self):
+        h = self.host()
+        self.assertEqual(h.evaluate("""() => {
+          const x=__game; x.setPicked('butter'); x.addBot(); x.addBot();
+          x.startMatch(); x.run(6);
+          Object.assign(x.G.ball,{x:0,vx:0,vy:0}); x.G.time=-20;
+          x.run(.05);
+          return [...x.players.values()].map(p=>p.score);
+        }"""), [0,0])
+
+    def test_curling_counts_only_real_turns(self):
+        h = self.host()
+        h.evaluate("""() => {
+          const x=__game; x.setPicked('curling'); x.addBot(); x.addBot();
+          x.startMatch(); x.run(6);
+        }""")
+        self.assertIn("2 to throw", h.inner_text('#hud'))
+        h.evaluate("__game.run(.6)")
+        self.assertIn('Next', h.evaluate("__game.game.hud(__game.api)"))
+
+    def test_pepper_duels_and_parallel_fuses(self):
+        h = self.host()
+        self.assertEqual(h.evaluate("""() => {
+          const x=__game; x.setPicked('pepper'); x.addBot(); x.addBot();
+          x.startMatch(); x.run(7);
+          const seats=x.players.size;
+          x.toLobby(); x.addBot(); x.addBot(); x.startMatch(); x.run(7);
+          return [seats, x.G.peppers.length];
+        }"""), [2,2])
+
+    def test_shuffle_visits_every_game_before_repeating(self):
+        h = self.host()
+        ids = h.evaluate("""() => {
+          const x=__game; x.addBot(); x.addBot(); x.setPicked('shuffle');
+          x.startMatch();
+          const ids=[];
+          for(let i=0;i<16;i++){
+            ids.push(x.game.id);
+            const previous=x.game.over;
+            x.game.over=()=>[];
+            x.run(6);
+            x.game.over=previous;
+            x.run(3.1);
+          }
+          return ids;
+        }""")
+        self.assertEqual(len(set(ids[:8])), 8)
+        self.assertEqual(len(set(ids[8:])), 8)
+        self.assertNotEqual(ids[7],ids[8])
+
+    def test_rtc_phone_drops_mid_round_and_takes_its_seat_back(self):
+        self.context.add_init_script(path=ROOT / "tests" / "signaling.js")
+        h = self.host(local=False)
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.wait_for_function("__game.players.size === 2")
+        h.click("#start")
+        h.evaluate("__game.run(6); [...__game.players.values()][1].score=1")
+        q.reload()
+        h.wait_for_function("[...__game.players.values()].some(p=>!p.connected)")
+        h.evaluate("__game.run(1)")
+        self.assertIn("Game paused", h.text_content("body"))
+        q.click("#joinBtn")
+        h.wait_for_function("[...__game.players.values()].every(p=>p.connected)", timeout=9000)
+        before = h.evaluate("__game.api.playT")
+        h.evaluate("__game.run(.5)")
+        self.assertGreater(h.evaluate("__game.api.playT"), before)
+        self.assertEqual(h.evaluate("[...__game.players.values()].map(p=>p.name+p.score)"), ["Sam0", "Lee1"])
+        q.keyboard.down("d")
+        h.wait_for_function("[...__game.players.values()][1].in.x===1")
+
+    def test_rtc_phones_come_back_after_the_big_screen_reloads(self):
+        self.context.add_init_script(path=ROOT / "tests" / "signaling.js")
+        h = self.host(local=False)
+        code = h.text_content("#code")
+        p = self.join(h)
+        p.wait_for_selector("#addBotBtn")
+        h.reload()
+        h.wait_for_function("!!window.__joinUrl")
+        if h.is_visible("#open"):
+            h.click("#open")
+        self.assertEqual(h.text_content("#code"), code)
+        h.wait_for_function("[...__game.players.values()].some(p=>p.name==='Sam' && p.connected)", timeout=20000)
+        p.wait_for_selector("#addBotBtn")
+
+    def test_paused_round_waits_thirty_seconds_before_the_lobby(self):
+        h = self.host()
+        self.join(h)
+        q = self.join(h, "Lee")
+        h.click("#start")
+        h.evaluate("__game.run(6)")
+        q.close()
+        h.wait_for_function("[...__game.players.values()].some(p=>!p.connected)")
+        h.evaluate("__game.run(25)")
+        self.assertEqual(h.evaluate("__game.phase"), "play")
+        h.evaluate("__game.run(6)")
+        self.assertEqual(h.evaluate("__game.phase"), "lobby")
+
+    def test_pepper_scoreboard_keeps_the_fuse_secret(self):
+        h = self.host()
+        self.assertNotRegex(h.evaluate("""() => {
+          const x=__game; x.setPicked('pepper');
+          for(let i=0;i<4;i++) x.addBot();
+          x.startMatch(); x.run(8);
+          return x.game.hud(x.api);
+        }"""), r"\d+s|\d:\d\d")
+
+    def test_hosting_guide_opens_a_real_page(self):
+        page = self.context.new_page()
+        page.goto(BASE + "index.html")
+        page.click("footer a")
+        page.wait_for_url("**/hosting.html")
+        self.assertEqual(page.text_content("h1"), "Host your own copy")
+        self.assertEqual(page.get_attribute("header .btn", "href"), "./")
