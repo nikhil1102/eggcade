@@ -70,18 +70,38 @@ function openRoom() {
   try { sessionStorage.setItem('yolk-host-code', code); } catch {}
   net = createHost(code);
   net.on('ready', c => {
+    $('#roomRecovery').hidden = true;
     showJoin(c); hideToast();
     // A QR code that says "localhost" only works on this computer, never on a phone.
     if (!LOCAL && /^(localhost|127\.|\[::1\])/.test(location.hostname)) toast('Phones can\'t open a "localhost" link, so the QR code won\'t work yet. Put the game online first — see the README.');
   });
   net.on('error', kind => {
     if (kind === 'id-taken') { try { sessionStorage.removeItem('yolk-host-code'); } catch {} location.reload(); }
-    else toast('Can\'t reach the match server. Check this device\'s internet — retrying…');
+    else {
+      // A signaling outage prevents new joins but existing data channels can still work.
+      el.qr.disabled = true;
+      updateInvite();
+      window.__joinUrl = null;
+      $('#joinMethod').textContent = 'Room service offline. Check internet access.';
+      el.code.textContent = el.url.textContent = '';
+      $('#codeHint').hidden = true;
+      $('#roomRecovery').hidden = false;
+      if (phase === 'lobby') toast('New joins are paused. Retrying automatically…');
+    }
   });
+  $('#retryRoom').onclick = () => net.retryNow();
+  addEventListener('online', () => { if (el.qr.disabled) net.retryNow?.(); });
   net.on('join', onJoin);
   net.on('leave', pid => { const p = players.get(pid); if (p) markGone(p); });
   net.on('msg', onMsg);
-  setInterval(() => { net.broadcast({ t: 'hb' }); housekeeping(); }, 1000);
+  setInterval(() => {
+    const now = performance.now();
+    for (const p of players.values()) {
+      // A silent input channel can still report "open" while control messages work.
+      if (!p.bot) net.send(p.pid, { t: 'hb', stalled: now - p.seen > 1000 });
+    }
+    housekeeping();
+  }, 1000);
   setInterval(() => { if (phase === 'play') broadcastState(); }, 400); // live scores and prompts on the phones
 }
 
@@ -212,6 +232,7 @@ function onMsg(pid, m) {
   if (!p.connected) { p.connected = true; p.goneAt = 0; renderLobby(); renderScore(); broadcastState(); }
   if ((waitingT || document.hidden) && (m.t === 'dash' || m.t === 'swing')) return;
   switch (m.t) {
+    case 'sync': sendState(p); break;
     case 'i': {
       const x = +m.x, y = +m.y, s = +m.s || 0;
       if (Number.isFinite(x) && Number.isFinite(y)) { const l = Math.hypot(x, y); const k = l > 1 ? 1 / l : 1; p.in = { x: x * k, y: y * k, s: Math.max(0, Math.min(1, s)), t: p.seen }; }

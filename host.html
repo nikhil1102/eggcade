@@ -23,6 +23,10 @@
     <button id="qr" aria-label="Enlarge room QR code" aria-controls="invite" disabled><span id="miniQR"></span><span id="featured"></span></button>
     <div>
       <p class="small" id="joinMethod">Opening your room…</p>
+      <div id="roomRecovery" hidden>
+        <button id="retryRoom">Retry</button>
+        <a id="soloFallback" href="host.html?solo">Play solo</a>
+      </div>
       <p id="url" class="url"></p>
       <p class="small" id="codeHint" hidden>and enter the room code</p>
       <p id="code" class="code" aria-live="polite"></p>

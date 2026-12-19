@@ -1,0 +1,14 @@
+name = "eggcade-relay"
+main = "worker.mjs"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+GAME_ORIGIN = "https://nikhil1102.github.io"
+
+# Shared per Cloudflare location. No per-player IDs or IP logs.
+[[ratelimits]]
+name = "ISSUANCE"
+namespace_id = "47119"
+simple = { limit = 120, period = 60 }

@@ -1,4 +1,5 @@
-import { joinHost, cleanCode, uid, keepAwake } from './net.js';
+import * as health from './connection-health.js';
+import { LOCAL, joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
 import { paintSprites, paintIcons } from './icons.js';
 import { setupCard } from './results.js';
@@ -45,6 +46,7 @@ $('#joinForm').addEventListener('submit', e => {
   ui.joinErr.hidden = true;
   keepAwake();
   connect(code);
+  if (!net) return;
   // iOS needs the permission request inside this very tap, so ask now if tilt is the plan.
   if (mode === 'tilt' && needsPermission()) show('perm'); else startControls();
 });
@@ -53,52 +55,102 @@ function joinError(t) {
   ui.joinErr.textContent = t; ui.joinErr.hidden = false; show('join');
 }
 
-// One watchdog owns each attempt. A fresh peer also recovers from a failed
-// initial ID request, which destroys the old PeerJS instance.
+// The overall deadline survives a failed peer and all the retries it triggers.
+// An open channel gets a chance to answer before we replace it on wake-up.
+let deadline, accepted = false, failure;
 function disconnect() {
   clearTimeout(retryTimer);
+  health.stopSampling();
   const previous = net;
   net = null;
+  accepted = false;
   previous?.destroy();
 }
-
+function clearDeadline() {
+  clearTimeout(deadline);
+  deadline = null;
+}
+function limitRetries() {
+  health.begin(joined);
+  if (deadline || document.hidden) return;
+  deadline = setTimeout(() => {
+    const reason = failure === 'no-room' ? 'The room is no longer listed. Check the code on the big screen.'
+      : failure === 'screen' ? 'The screen did not answer. Keep its game tab visible and try the same Wi-Fi.'
+      : 'The connection service is unreachable. Check internet access or try another network.';
+    failJoin(reason + ' Tap Join game to retry.', failure, true);
+  }, health.remaining());
+}
 function connect(code) {
+  clearDeadline();
   joined = false;
   room = code;
   dial();
 }
-
+function checkChannel() {
+  if (document.hidden) return;
+  if (!accepted || !net?.isOpen) return dial();
+  clearTimeout(retryTimer);
+  net.send({ t: 'sync' });
+  retryTimer = setTimeout(() => {
+    if (!document.hidden) dial();
+  }, 2500);
+}
 function dial() {
   disconnect();
-  setWait(joined ? 'Reconnecting to the screen…' : 'Finding the screen…');
-  const attempt = net = joinHost(room, pid, { name: ui.name.value.trim() });
+  limitRetries();
+  failure = 'service';
+  setWait(joined ? 'Reconnecting to the screen… Keep the host tab open.' : 'Finding the screen…');
+  let attempt;
+  try { attempt = net = joinHost(room, pid, { name: ui.name.value.trim() }); }
+  catch { return failJoin('Multiplayer could not start. Reload in Safari or Chrome.', 'startup'); }
   retryTimer = setTimeout(() => {
-    if (!joined) return failJoin(`Can't reach room ${room}. Check the code and try again.`);
-    dial();
-  }, 9000);
+    if (!document.hidden) dial();
+  }, 8000);
+  attempt.on('signaled', () => { if (attempt === net) failure = 'screen'; });
   attempt.on('msg', m => {
     if (attempt !== net) return;
-    if (m.t === 'you') joined = true;
+    if (m.t === 'you' && !accepted) {
+      health.finish('ok');
+      health.monitor(attempt.ctl?.peerConnection, LOCAL);
+      accepted = joined = true;
+      clearDeadline();
+      setWait(null);
+    }
+    if (!accepted && m.t !== 'full') return;
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(dial, 5000);
-    if (joined) setWait(null);
+    retryTimer = setTimeout(checkChannel, 5000);
     onMsg(m);
   });
-  const retry = text => {
+  const retry = kind => {
     if (attempt !== net) return;
+    if (kind === 'no-room' && !joined) return failJoin(`No game found with code ${room}. Check the big screen.`, 'no-room');
+    const lostChannel = accepted;
+    failure = kind === 'network' ? 'service' : kind;
     disconnect();
-    setWait(text);
-    retryTimer = setTimeout(dial, 2000);
+    limitRetries();
+    setWait(kind === 'no-room' ? 'Waiting for the host to reopen this room…' :
+      kind === 'screen' ? 'Lost the screen. Keep the host tab open. Retrying…' :
+      'Connection service unavailable. Retrying…');
+    if (!document.hidden) retryTimer = setTimeout(dial, lostChannel ? 250 : 2000);
   };
-  attempt.on('close', () => retry('Lost the screen. Reconnecting…'));
-  attempt.on('error', kind => {
-    if (attempt !== net) return;
-    if (kind === 'no-room' && !joined) return failJoin(`No game found with code ${room}. Check the big screen.`);
-    retry('Can’t reach the screen. Check Wi-Fi. Retrying…');
-  });
+  attempt.on('close', () => retry('screen'));
+  attempt.on('error', retry);
 }
-
-function failJoin(text) {
+function resumeConnection() {
+  if (document.hidden || (!joined && ui.wait.hidden)) return;
+  checkChannel();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearTimeout(retryTimer);
+    clearDeadline();
+  } else resumeConnection();
+});
+addEventListener('online', resumeConnection);
+addEventListener('pageshow', e => { if (e.persisted) resumeConnection(); });
+function failJoin(text, reason, timeout = false) {
+  health.finish(reason, timeout);
+  clearDeadline();
   disconnect(); joined = false; setWait(null); joinError(text);
 }
 
@@ -108,6 +160,8 @@ function setWait(text) {
 }
 $('#retryBtn').onclick = dial;
 $('#leaveBtn').onclick = () => {
+  health.finish('cancel');
+  clearDeadline();
   net?.send({ t: 'bye' });
   disconnect(); joined = false; setWait(null); show('join'); ui.room.focus();
   $('#scanBtn').hidden = $('#joinHint').hidden = false;
@@ -115,7 +169,10 @@ $('#leaveBtn').onclick = () => {
 
 function onMsg(m) {
   switch (m.t) {
-    case 'hb': if (!started) net.send({ t: 'hb' }); break; // still choosing controls
+    case 'hb':
+      if (!started) net.send({ t: 'hb' }); // still choosing controls
+      else if (m.stalled && net.fastc?.open) { net.useControl(); health.inputFallback(); }
+      break;
     case 'you':
       me = m; ui.me.textContent = m.name;
       document.documentElement.style.setProperty('--c', m.color);
@@ -138,7 +195,7 @@ function onMsg(m) {
     case 'out': buzz([120, 60, 200]); break;
     case 'fx': if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'buzz': buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
-    case 'full': failJoin('This game is full (8 eggs). Wait for the next one!'); break;
+    case 'full': failJoin('This game is full (8 eggs). Wait for the next one!', 'full'); break;
   }
 }
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
@@ -308,7 +365,7 @@ function axes() {
   return { x: shape(x), y: shape(y) };
 }
 function sendInput() {
-  if (!net?.isOpen || !joined) return;
+  if (!net?.isOpen || !accepted) return;
   const a = axes();
   tapLevel *= 0.88;
   const s = shaking() ? Math.max(motionOk ? motionLevel : 0, tapLevel) : 0;
@@ -377,7 +434,7 @@ addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 const keyAxes = () => { stickV = { x: (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0), y: (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0) }; };
 addEventListener('keydown', e => {
-  if (!ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
+  if ($('#health').open || (e.target === $('#signal') && e.key === ' ') || !ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
   if (e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (st.controls === 'swing' && st.phase !== 'lobby') sendSwing(e.shiftKey ? 0.92 : 0.6, false); else if (st.controls === 'shake' && st.phase !== 'lobby') tapLevel = Math.min(1, tapLevel + 0.22); else dash(); return; }
   if (!/^(Arrow|[wasd]$)/.test(e.key)) return;
   if (mode !== 'stick') { mode = 'stick'; applyMode(); }

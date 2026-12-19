@@ -5,6 +5,49 @@
 const PREFIX = 'eggcade-v1-';
 export const LOCAL = new URLSearchParams(location.search).has('local');
 
+// Optional deployment setting. This HTTPS endpoint supplies relay credentials.
+// Keep the provider secret on the server. See README for the response format.
+const TURN_ENDPOINT = '';
+
+function peerOptions() {
+  if (!TURN_ENDPOINT) return { options: { debug: 0 } };
+  const config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  let controller;
+  let refresh, stopped = false;
+  async function update() {
+    controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1800);
+    try {
+      if (new URL(TURN_ENDPOINT).protocol !== 'https:') throw Error();
+      const response = await fetch(TURN_ENDPOINT, {
+        signal: controller.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer'
+      });
+      if (!response.ok) throw Error();
+      const { iceServers, ttl, refreshSeconds } = await response.json();
+      const refreshAfter = ttl == null ? refreshSeconds : ttl * 0.75;
+      const relays = iceServers.filter(s => s.username && s.credential &&
+        [s.urls].flat().some(url => /^turns?:/.test(url)));
+      if (!relays.length || !Number.isFinite(refreshAfter) || refreshAfter < 45) throw Error();
+      // Validate before replacing the last usable config.
+      const test = new RTCPeerConnection({ iceServers: relays });
+      test.close();
+      config.iceServers = [config.iceServers[0], ...relays];
+      return Math.min(refreshAfter, 3600);
+    } catch {
+      if (!stopped) console.warn('Relay setup failed. Trying direct connections.');
+      return 30;
+    } finally { clearTimeout(timer); }
+  }
+  async function load() {
+    const seconds = await update();
+    if (!stopped) refresh = setTimeout(load, seconds * 1000);
+  }
+  return {
+    options: { debug: 0, config }, ready: load(),
+    stop() { stopped = true; controller.abort(); clearTimeout(refresh); }
+  };
+}
+
 class Emitter {
   constructor() { this.h = {}; }
   on(e, f) { (this.h[e] ||= []).push(f); return this; }
@@ -25,29 +68,57 @@ class PeerHost extends Emitter {
     this.start();
   }
   start() {
-    const peer = new Peer(PREFIX + this.code, { debug: 0 });
+    this.settings ||= peerOptions();
+    const { ready, options } = this.settings;
+    const peer = new Peer(PREFIX + this.code, options);
     this.peer = peer;
-    let retry;
+    let retry, watchdog;
+    const clear = () => {
+      clearTimeout(watchdog);
+      clearTimeout(retry);
+      retry = null;
+    };
+    const watch = () => {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (this.peer !== peer || peer.open) return;
+        // Stop only signaling. Existing controller data channels can still be healthy.
+        if (!peer.destroyed && !peer.disconnected) peer.disconnect();
+        recover();
+      }, 8000);
+    };
+    const reconnect = () => {
+      if (this.peer !== peer || peer.open) return;
+      clear();
+      if (peer.destroyed) return this.start();
+      if (!peer.disconnected) return watch();
+      watch();
+      peer.reconnect();
+    };
     const recover = () => {
       if (retry || this.peer !== peer) return;
-      retry = setTimeout(() => {
-        retry = null;
-        if (this.peer !== peer || peer.open) return;
-        if (peer.destroyed) this.start();
-        else if (peer.disconnected) peer.reconnect();
-      }, 2000);
+      clearTimeout(watchdog);
+      this.emit('error', 'network');
+      retry = setTimeout(reconnect, 2000);
     };
-    peer.on('open', () => { clearTimeout(retry); retry = null; this.tries = 0; this.emit('ready', this.code); });
+    this.retryNow = reconnect;
+    watch();
+    peer.on('open', async () => {
+      if (this.peer !== peer) return;
+      clear(); this.tries = 0;
+      if (ready) await ready;
+      if (this.peer === peer && peer.open) this.emit('ready', this.code);
+    });
     peer.on('connection', c => this.attach(c));
     peer.on('disconnected', recover);
     peer.on('error', err => {
+      if (this.peer !== peer) return;
       if (err.type === 'unavailable-id') {
         // After a host refresh the signalling server can hold the old id for a few seconds.
-        this.peer = null; clearTimeout(retry); peer.destroy();
+        this.peer = null; clear(); peer.destroy();
         if (++this.tries < 6) setTimeout(() => this.start(), 1500);
         else this.emit('error', 'id-taken');
-      } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
-        this.emit('error', 'network');
+      } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed') {
         recover();
       } else if (err.type !== 'peer-unavailable') {
         console.warn('peer error', err.type);
@@ -117,8 +188,15 @@ class PeerPhone extends Emitter {
   constructor(code, pid, meta) {
     super();
     Object.assign(this, { code, pid, meta, isOpen: false, dead: false });
-    this.peer = new Peer({ debug: 0 });
-    this.peer.on('open', () => this.dial());
+    // A short-lived transport ID avoids another HTTP round trip on each retry.
+    // The session pid, not this ID, owns the seat and score.
+    const { ready, stop, options } = peerOptions();
+    this.stop = stop;
+    this.peer = new Peer(PREFIX + 'phone-' + uid() + uid(), options);
+    this.peer.on('open', async () => {
+      if (ready) await ready;
+      this.dial();
+    });
     this.peer.on('error', err => {
       if (err.type === 'peer-unavailable' && !this.isOpen) this.emit('error', 'no-room');
       else if (!this.isOpen) this.emit('error', 'network');
@@ -126,8 +204,10 @@ class PeerPhone extends Emitter {
   }
   dial() {
     if (this.dead) return;
+    this.emit('signaled');
     const id = PREFIX + this.code;
     this.ctl = this.peer.connect(id, { reliable: true, serialization: 'json', metadata: { pid: this.pid, ch: 'ctl', meta: this.meta } });
+    if (!this.ctl) return this.emit('error', 'network');
     this.ctl.on('open', () => {
       this.isOpen = true; this.emit('open');
       this.fastc = this.peer.connect(id, { reliable: false, serialization: 'json', metadata: { pid: this.pid, ch: 'fast' } });
@@ -138,8 +218,12 @@ class PeerPhone extends Emitter {
     this.ctl.on('error', () => {});
   }
   send(m) { if (this.ctl?.open) try { this.ctl.send(m); } catch {} }
+  useControl() {
+    this.fastc?.close();
+    this.fastc = null;
+  }
   fast(m) { const c = this.fastc?.open ? this.fastc : this.ctl; if (c?.open) try { c.send(m); } catch {} }
-  destroy() { this.dead = true; try { this.peer.destroy(); } catch {} }
+  destroy() { this.dead = true; this.stop?.(); try { this.peer.destroy(); } catch {} }
 }
 
 class LocalPhone extends Emitter {

@@ -96,6 +96,30 @@ Eggcade is a folder of plain web files. There is no server to run and nothing to
 - Your browser can save a name, preferred controls and mute setting. Tab storage remembers the room code, player ID and game selection. If storage is blocked you can still play, but refreshing may lose your seat.
 - Keep the phone tab open to reconnect. Disconnected eggs cannot earn new points. Lost seats are held for up to a minute in the lobby and at match end, and the big screen can remove them sooner in the lobby.
 
+### Checking a phone connection
+
+Tap **Connection details** on the join or retry screen, or the signal bars on a connected controller. **Copy report** copies only fixed labels and measurements. It excludes names, room codes, addresses, player IDs and links. Nothing is sent to a reporting service. The last 100 attempts live in page memory and disappear on reload. Ask affected players for the copied text instead of a screenshot.
+
+- Each submitted join or automatic recovery counts once across retries. Cancelled attempts are separate. Rejected rooms count as failed joins. Successful timings run from the start of the attempt to the screen's acceptance, excluding hidden time. A silent connection can take additional time to detect before recovery starts.
+- Automatic waits end after 14 visible seconds for a join or 24 for recovery. Retry keeps the original deadline. A timeout is a bounded failure. It does not prove an infinite wait.
+- Round trip shows the latest and highest WebRTC control-channel samples from up to 60 readings at five-second intervals. A dash means unavailable. This measures network delay only. Input fallback means the controller switched from a stalled movement channel to its reliable channel.
+- Repeated screen timeouts after reaching the room service warrant testing another network and a TURN relay. Room service failures need a signaling check. A room code error or full room has a separate remedy.
+- Targets are over 99% successful joins, median join under two seconds, median recovery under three seconds, no unbounded waits and zero monthly infrastructure cost. This page cannot establish population-wide rates or provider charges.
+
+### Multiplayer on restricted networks
+
+GitHub Pages serves the files. PeerJS Cloud introduces the devices. If a network blocks direct WebRTC traffic, both devices need access to a working TURN relay. The default PeerJS servers have no availability guarantee. For a quick test, keep both tabs visible and use the same non-guest Wi-Fi.
+
+For Metered Open Relay, follow the [Worker setup and forced relay test](tools/relay/README.md). The browser refreshes the free plan settings periodically. Rotate the credential in Metered.
+
+For a managed relay with expiring credentials, set `TURN_ENDPOINT` in `js/net.js` to a trusted HTTPS credential service. Leave it empty to use the bundled defaults. GitHub Pages cannot run this service. Keep the provider secret server-side, limit request rates and usage, allow the site's origin via CORS, and return uncached JSON with a lifetime in seconds of at least 60. For example:
+
+```json
+{"ttl":3600,"iceServers":[{"urls":["turn:relay.example.org:3478?transport=udp","turns:relay.example.org:443?transport=tcp"],"username":"temporary-user","credential":"temporary-password"}]}
+```
+
+The client renews credentials before expiry. If the service fails, clients can still try a direct connection. Before releasing, test with a phone on cellular and a screen on Wi-Fi, then force relay-only ICE in a test build and verify controller input and rejoin.
+
 ## Change it
 
 Test on one computer with no phones:

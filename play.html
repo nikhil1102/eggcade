@@ -23,7 +23,7 @@
     <p id="joinErr" class="err" role="alert" hidden></p>
     <button class="go" id="joinBtn" data-icon="gamepad">Join game</button>
   </form>
-  <p class="small">The code is on the big screen.</p>
+  <button class="healthLink" data-health>Connection details</button>
 </section>
 
 <section id="perm" class="screen">
@@ -38,6 +38,7 @@
 <section id="pad" class="screen">
   <header>
     <b id="me">You</b>
+    <button id="signal" data-health aria-label="Connection details"><i></i><i></i><i></i></button>
     <span id="status">Connecting…</span>
   </header>
   <p id="diag" hidden></p>
@@ -90,7 +91,19 @@
   <p id="waitText" role="status">Waiting for the screen…</p>
   <button id="retryBtn">Retry</button>
   <button class="ghost" id="leaveBtn">Edit room code</button>
+  <button class="healthLink" data-health>Connection details</button>
 </div>
+
+<dialog id="health" aria-labelledby="healthTitle">
+  <h2 id="healthTitle">Connection details</h2>
+  <p id="healthSummary"></p>
+  <dl id="healthReport"></dl>
+  <p class="small">Last 100 attempts on this page. Times cover successful attempts while visible. Delay covers the last connection. Nothing is uploaded. Reload to clear.</p>
+  <div class="row">
+    <button id="copyHealth" class="ghost">Copy report</button>
+    <button id="closeHealth" class="go" autofocus>Done</button>
+  </div>
+</dialog>
 
 <script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/play.js"></script>
