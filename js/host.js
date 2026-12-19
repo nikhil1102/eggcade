@@ -36,7 +36,8 @@ let picked = 'rumble', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, i
 try { const s = sessionStorage.getItem('yolk-game'); if (s === 'shuffle' || ORDER.includes(s)) picked = s; } catch {}
 const params = new URLSearchParams(location.search);
 const solo = params.has('solo');
-let practice, result, deck;
+let practice, result, deck; // result keeps each place's pid inside the host; phones and cards get publicResult
+const publicResult = r => r && { ...r, places: r.places.map(({ pid, ...q }) => q) };
 if (ORDER.includes(params.get('game'))) picked = params.get('game');
 let shake = 0;
 const confetti = [], PARTY = ['#ffc21a', '#ff3d8b', '#33e1ff', '#3df2a0', '#f3ecd8', '#5b2bd1'];
@@ -129,7 +130,7 @@ function freeColor(want) {
   return Math.floor(Math.random() * COLORS.length);
 }
 function uniqueName(raw, pid) {
-  let base = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  let base = (typeof raw === 'string' ? raw : '').replace(/\s+/g, ' ').trim().slice(0, 14); // a name is text, never an object's toString
   if (!base) base = `Egg ${players.size + 1}`;
   const taken = new Set([...players.values()].filter(p => p.pid !== pid).map(p => p.name.toLowerCase()));
   let n = base, k = 2;
@@ -233,7 +234,7 @@ function onMsg(pid, m) {
 const EMOTES = ['😂', '🔥', '👏', '😱'];
 function emote(p, i) {
   const now = performance.now();
-  if (!EMOTES[i] || phase === 'lobby' || now - (p.emoteAt || 0) < 350) return;
+  if (!Number.isInteger(i) || !EMOTES[i] || phase === 'lobby' || now - (p.emoteAt || 0) < 350) return; // only a real index: "constructor" would print code on the TV
   p.emoteAt = now;
   const box = $('#emotes'); if (box.childElementCount > 40) return;
   const n = document.createElement('span');
@@ -253,9 +254,10 @@ const colorOf = p => (phase !== 'lobby' && p.tint) || COLORS[p.ci].c; // team ga
 function sendState(p) {
   if (p.bot || solo) return;
   const gm = phase === 'lobby' ? null : game, extra = (gm && !p.spectator && phase === 'play' && gm.status?.(api, p)) || {};
-  net.send(p.pid, { t: 'st', phase, waiting: !!waitingT, paused: !!document.hidden, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
-    count: roster().length, canStart: canStart(), winners: lastWinners, round,
-    place: result?.places.find(q => q.name === p.name)?.place, result,
+  net.send(p.pid, { t: 'st', phase, waiting: !!waitingT, waitFor: waitingT ? missingTeam() : null, paused: !!document.hidden, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
+    count: roster().length, canStart: canStart(), winners: lastWinners.map(w => w.name), round,
+    // Who won is decided by the player's own session id, never by a name someone else could take.
+    won: lastWinners.some(w => w.pid === p.pid), place: result?.places.find(q => q.pid === p.pid)?.place, result: publicResult(result),
     game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
     color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
@@ -271,10 +273,17 @@ const WAIT_S = 30; // long enough for a phone call or a locked screen
 
 // Never start a new round with an empty roster. Give dropped phones time to
 // reclaim their current round before returning the room to the lobby.
+// A team game also needs someone on every side: a team whose people have all dropped would
+// otherwise hand the other side free points. Bots (fill-ins included) can hold a side; spectators can't.
+function missingTeam() {
+  const sides = game.teams || [];
+  return sides.find((_, t) => ![...players.values()].some(p => p.team === t && !p.spectator && (p.bot || p.connected))) || null;
+}
 function waitingForPlayers(dt) {
   const playing = [...players.values()].filter(p => !p.temp && !p.spectator);
   const here = playing.filter(p => p.connected);
-  if (here.length >= 2 && (here.some(p => !p.bot) || playing.every(p => p.bot))) {
+  const away = missingTeam();
+  if (!away && here.length >= 2 && (here.some(p => !p.bot) || playing.every(p => p.bot))) {
     if (waitingT) { waitingT = 0; hideBanner(); tick.last = null; broadcastState(); }
     return false;
   }
@@ -283,7 +292,7 @@ function waitingForPlayers(dt) {
   if (!previous) { sizzle(0); broadcastState(); }
   if (!previous || Math.floor(previous) !== Math.floor(waitingT)) {
     if (waitingT >= WAIT_S) toLobby();
-    else banner('Game paused', `Waiting for players to reconnect · Lobby in ${WAIT_S - Math.floor(waitingT)}s`);
+    else banner('Game paused', `Waiting for ${away ? `the ${away}` : 'players'} to reconnect · Lobby in ${WAIT_S - Math.floor(waitingT)}s`);
   }
   return true;
 }
@@ -350,16 +359,16 @@ function endRound(winners) {
   for (const w of real) w.score++;
   const champs = [...players.values()].filter(p => p.score >= target);
   const label = game.winLabel?.(api) || names(winners.map(p => p.name));
-  lastWinners = (champs.length ? champs : winners).map(p => p.name);
+  lastWinners = (champs.length ? champs : winners).map(p => ({ pid: p.pid, name: p.name })); // names as they were when it was won
   if (champs.length) {
-    result = standings(roster().map(p => ({name:p.name, color:COLORS[p.ci].c, score:p.score, spectator:p.spectator})), picked === 'shuffle' ? 'Shuffle' : game.name, round);
+    result = standings(roster().map(p => ({pid:p.pid, name:p.name, color:COLORS[p.ci].c, score:p.score, spectator:p.spectator})), picked === 'shuffle' ? 'Shuffle' : game.name, round);
     sfx.champion();
   } else sfx.win();
   setPhase(champs.length ? 'matchEnd' : 'roundEnd');
   if (champs.length) {
     hideBanner();
     party();
-    showPodium($('#result'), result, solo, startMatch, toLobby);
+    showPodium($('#result'), publicResult(result), solo, startMatch, toLobby);
   }
   else if (winners.length) banner(label, `take${winners.length > 1 && !game.winLabel ? '' : 's'} round ${round}${real.length === 1 ? ` · ${real[0].score}/${target}` : ''}`);
   else banner(game.nobody || 'Scrambled!', 'Nobody takes that one');
@@ -512,7 +521,7 @@ const api = {
   send: (p, m) => { if (!p.bot) net.send(p.pid, m); },
   shake: k => { if (!REDUCED) shake = Math.max(shake, k); },
   shakeOf: p => (!p.connected || performance.now() - p.in.t > STALE_MS) ? 0 : p.in.s,
-  solo, get G() { return G; }, get phase() { return phase; }, get playT() { return playT; },
+  solo, get G() { return G; }, get phase() { return phase; }, get playT() { return playT; }, get paused() { return !!waitingT; },
 };
 
 /* ---------- rendering ---------- */
@@ -558,7 +567,7 @@ function draw(t) {
     const c = colorOf(p);
     let r = R, alpha = 1, mood = 'calm';
     if (p.fall >= 0) { r = R * Math.max(0.2, 1 - p.fall * 0.7); alpha = Math.max(0, 1 - p.fall * 1.1); mood = 'out'; }
-    else if (phase === 'matchEnd' || phase === 'roundEnd') mood = lastWinners.includes(p.name) ? 'win' : 'calm';
+    else if (phase === 'matchEnd' || phase === 'roundEnd') mood = lastWinners.some(w => w.pid === p.pid) ? 'win' : 'calm';
     else if (p.dashT > 0 || p.hitT > 0) mood = 'dash';
     else mood = gm.mood?.(api, p) || 'calm';
     if (!p.connected && !p.bot) alpha *= 0.45;

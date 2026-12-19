@@ -27,12 +27,25 @@ function ballAt(b) {
   return { x, y, h: Math.max(0, h), u };
 }
 
+// The one timing rule. How far off the perfect moment a swing arriving now would be judged
+// (negative = early). A motion swing is felt a moment after it starts, and each player's steady
+// lag (TV delay, Wi-Fi) is learned and taken out. The cue and the hit check both use this.
+const MOTION_LAG = 0.06, CUE = 0.8; // the cue starts a little inside the early edge, so a swing sent the moment it shows still counts
+function offBy(G, p, motion) {
+  const raw = G.ball.t - (motion ? MOTION_LAG : 0) - G.ball.T;
+  return { raw, d: p.bot ? raw : raw - 0.7 * (p.tOff || 0) };
+}
+// The kinds of swing this player might send. Bots tap. A phone can both tap and swing, so for a
+// person the cue only shows while either kind, sent right then, would count.
+const kinds = p => p.bot ? [false] : [false, true];
+
 // Notify the receiver at both edges of the actionable window. The regular
 // 400ms phone refresh can otherwise miss nearly the entire cue.
 function ready(G) {
   if (G.phase === 'serve') return G.t > 0.35;
-  if (!G.hitter || G.phase !== 'fly' || G.hitter.lock > 0) return false;
-  return Math.abs(G.ball.t - G.ball.T) <= G.window * 0.8;
+  const p = G.hitter;
+  if (!p || G.phase !== 'fly' || G.ball?.kind !== 'in' || p !== G.ball.recv || p.lock > 0) return false;
+  return kinds(p).every(m => { const { d } = offBy(G, p, m); return d >= -G.window * CUE && d <= G.window; });
 }
 
 function startServe(c) {
@@ -91,8 +104,7 @@ function swing(c, p, power, motion) {
   p.swingT = 0.28; // everyone's pan swings when they swing, turn or not
   if (G.phase === 'serve' && p === G.hitter && G.t > 0.35) return launch(c, p, 0.75, clamp(power, 0.35, 1), true);
   if (G.phase !== 'fly' || !b || b.kind !== 'in' || p !== b.recv || p.lock > 0) return;
-  const raw = b.t - (motion ? 0.06 : 0) - b.T;            // negative = early. A motion swing is felt a moment after it starts.
-  const d = p.bot ? raw : raw - 0.7 * (p.tOff || 0);      // each player's steady lag (TV delay, Wi-Fi) is learned and taken out
+  const { raw, d } = offBy(G, p, motion);
   if (d < -G.window) { // far too early: a whiff, and a short wait before the next try, so flailing doesn't pay
     p.lock = 0.7; b.whiff = true; c.sfx.whoosh(); say(G, p.x, p.y - 112, 'Too early!', '#fff6e6', 20); tell(c, p, 'Too early!');
     return;
@@ -125,6 +137,7 @@ function drawTomato(g, x, y, r, spin) {
 
 export default {
   id: 'tennis', name: 'Tomato Tennis', controls: 'swing', physics: false, eggR: R,
+  teams: TEAMS.map(t => t.name), // the host pauses while either side has nobody who can play
   blurb: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 5 points.',
   tip: 'Swing when it says SWING! · or tap',
   view: { w: HW + 110, h: HH + 90 },
@@ -248,7 +261,7 @@ export default {
       const dir = -side(p.team), k = p.swingT > 0 ? 1 - p.swingT / 0.28 : 1; // pan sits on the net side and whips round on a swing
       drawPan(g, p.x + dir * (R + 8), p.y - 2, dir * (p.swingT > 0 ? -1.9 + k * 3.1 : 0.5), TEAMS[p.team]?.c || '#fff');
     }
-    if (G.hitter && G.phase !== 'dead') { // one word over the hitter's head says what to do right now
+    if (G.hitter && G.phase !== 'dead' && !c.paused) { // one word over the hitter's head says what to do right now (nothing while the game waits for players)
       const p = G.hitter, go = ready(G);
       const word = !go ? 'Wait…' : G.phase === 'serve' ? 'SERVE!' : 'SWING!', y = p.y - R - 66 - (go ? Math.abs(Math.sin(t / 90)) * 10 : 0);
       g.textAlign = 'center'; g.font = `800 ${go ? 44 : 24}px Titan, system-ui`; g.lineWidth = go ? 9 : 6; g.strokeStyle = '#17120f';

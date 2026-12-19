@@ -676,3 +676,317 @@ class Eggcade(unittest.TestCase):
         page.wait_for_url("**/hosting.html")
         self.assertEqual(page.text_content("h1"), "Host your own copy")
         self.assertEqual(page.get_attribute("header .btn", "href"), "./")
+
+    # ---------- release-candidate regressions ----------
+
+    # Seat a room of stand-in "people" (bots switched to human control) that never time out,
+    # and return their pids. Disconnect one with drop(pid), bring it back with back(pid).
+    PEOPLE = """window.people = (game, n, bots = 0) => {
+      const x = __game; x.setPicked(game);
+      const ids = [];
+      for (let i = 0; i < n; i++) { const p = x.addBot(); p.bot = false; p.seen = 1e15; ids.push(p.pid); }
+      for (let i = 0; i < bots; i++) x.addBot();
+      x.startMatch(); x.run(6.5);
+      return ids;
+    };
+    window.drop = pid => { const p = __game.players.get(pid); p.connected = false; p.goneAt = performance.now(); };
+    window.back = pid => { const p = __game.players.get(pid); p.connected = true; p.goneAt = 0; };
+    window.teamOf = t => [...__game.players.values()].filter(p => p.team === t && !p.spectator);"""
+
+    def team_host(self):
+        h = self.host()
+        h.evaluate(self.PEOPLE)
+        return h
+
+    def test_team_game_pauses_when_a_whole_team_drops(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; people('tennis', 4);
+          for (const p of teamOf(0)) drop(p.pid);
+          x.run(.2);
+          const before = [x.api.playT, JSON.stringify(x.G.score), x.G.ball && x.G.ball.t, x.G.phase];
+          x.run(8);
+          const after = [x.api.playT, JSON.stringify(x.G.score), x.G.ball && x.G.ball.t, x.G.phase];
+          const banner = document.querySelector('#banner').textContent;
+          back(teamOf(0)[0].pid); x.run(.5);
+          return { before, after, banner, resumed: x.api.playT > after[0], phase: x.phase };
+        }""")
+        self.assertEqual(r["before"], r["after"])
+        self.assertIn("Game paused", r["banner"])
+        self.assertIn("Red team", r["banner"])
+        self.assertTrue(r["resumed"])
+        self.assertEqual(r["phase"], "play")
+
+    def test_butter_freezes_clock_and_butter_while_a_team_is_away(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; people('butter', 4);
+          Object.assign(x.G.ball, { x: 0, y: 0, vx: 400, vy: 0 });
+          for (const p of teamOf(1)) drop(p.pid);
+          x.run(.1);
+          const before = [x.G.time, x.G.ball.x, JSON.stringify(x.G.score)];
+          x.run(10);
+          return [before, [x.G.time, x.G.ball.x, JSON.stringify(x.G.score)]];
+        }""")
+        self.assertEqual(r[0], r[1])
+
+    def test_team_game_plays_on_while_each_team_has_someone(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; people('tennis', 4);
+          drop(teamOf(0)[0].pid); x.run(.2);
+          const t0 = x.api.playT; x.run(1);
+          const oneGone = x.api.playT > t0;
+          drop(teamOf(1)[0].pid); x.run(.2);
+          const t1 = x.api.playT; x.run(1);
+          return [oneGone, x.api.playT > t1, !!document.querySelector('#banner').textContent.match(/paused/i)];
+        }""")
+        self.assertEqual(r, [True, True, False])
+
+    def test_bot_teammate_keeps_a_team_in_the_game(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; people('tennis', 2, 2);
+          const mixed = t => teamOf(t).some(p => p.bot) && teamOf(t).some(p => !p.bot);
+          for (let i = 0; i < 50 && !mixed(0); i++) { x.toLobby(); x.startMatch(); x.run(6.5); } // teams are dealt at random
+          const t = 0;
+          for (const p of teamOf(t).filter(p => !p.bot)) drop(p.pid);
+          x.run(.2); const t0 = x.api.playT; x.run(1);
+          return [teamOf(t).some(p => p.bot), x.api.playT > t0];
+        }""")
+        self.assertEqual(r, [True, True])
+
+    def test_spectator_with_an_old_team_does_not_hold_a_seat(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; const ids = people('tennis', 4);
+          // someone from the last round is watching this one, still carrying last round's team
+          const watcher = x.addBot(); watcher.bot = false; watcher.seen = 1e15; Object.assign(watcher, { spectator: true, team: 0, alive: false });
+          for (const p of teamOf(0)) drop(p.pid);
+          x.run(.2); const t0 = x.api.playT; x.run(1);
+          return x.api.playT === t0;
+        }""")
+        self.assertTrue(r)
+
+    def test_team_pause_runs_out_to_the_lobby(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; people('tennis', 4);
+          for (const p of teamOf(1)) drop(p.pid);
+          x.run(25); const mid = x.phase; x.run(6);
+          return [mid, x.phase, [...x.players.values()].every(p => p.score === 0)];
+        }""")
+        self.assertEqual(r, ["play", "lobby", True])
+
+    def test_solo_game_unchanged_when_one_of_three_drops(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game; const ids = people('rumble', 3);
+          drop(ids[0]); x.run(.2); const t0 = x.api.playT; x.run(1);
+          return x.api.playT > t0;
+        }""")
+        self.assertTrue(r)
+
+    # Tennis: whenever the big screen and the phone say "swing now", a swing sent right then must count.
+    SWEEP = """([tOff, motion, stretch]) => {
+      const x = __game, ids = people('tennis', 2), [a, b] = ids.map(id => x.players.get(id)), G = x.G;
+      const fails = [], cued = [];
+      for (let t = 0; t <= 1.6; t += 0.004) {
+        Object.assign(a, { tOff, lock: 0 });
+        const window = 0.34 * (1 - 0.4 * stretch);
+        Object.assign(G, { phase: 'fly', hitter: a, window, stretch, rally: 1, slow: 0, botAt: null,
+          ball: { from: { x: 300, y: 0 }, to: { x: -360, y: 0 }, T: 1.2, t, kind: 'in', power: .5, recv: a, by: b, trail: [], bounced: true } });
+        const hot = !!x.game.status(x.api, a).hot;
+        if (!hot) continue;
+        cued.push(t);
+        x.game.onSwing(x.api, a, .6, motion);
+        if (G.rally !== 2) fails.push([+t.toFixed(3), a.lock > 0 ? 'early' : 'late']);
+      }
+      return { fails: fails.slice(0, 5), cued: cued.length };
+    }"""
+
+    def test_tennis_swing_cue_always_means_a_swing_counts(self):
+        h = self.team_host()
+        for tOff in (-0.06, 0, 0.1, 0.2):
+            for stretch in (0, 1):
+                for motion in (True, False):
+                    h.evaluate("x => { __game.toLobby(); for (const p of [...__game.players.values()]) __game.players.delete(p.pid); }")
+                    r = h.evaluate(self.SWEEP, [tOff, motion, stretch])
+                    with self.subTest(tOff=tOff, stretch=stretch, motion=motion):
+                        self.assertEqual(r["fails"], [])
+                        self.assertGreater(r["cued"], 30)
+
+    def test_tennis_hit_clears_the_cue_and_blocks_a_second_swing(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game, ids = people('tennis', 2), [a, b] = ids.map(id => x.players.get(id)), G = x.G;
+          Object.assign(G, { phase: 'fly', hitter: a, window: .34, stretch: 0, rally: 1, slow: 0, botAt: null,
+            ball: { from: { x: 300, y: 0 }, to: { x: -360, y: 0 }, T: 1.2, t: 1.2, kind: 'in', power: .5, recv: a, by: b, trail: [], bounced: true } });
+          x.game.onSwing(x.api, a, .6, false);
+          const after = [G.rally, !!x.game.status(x.api, a).hot];
+          x.game.onSwing(x.api, a, .6, false);
+          return [...after, G.rally];
+        }""")
+        self.assertEqual(r, [2, False, 2])
+
+    def test_tennis_swing_cue_never_says_swing_after_the_window(self):
+        h = self.team_host()
+        r = h.evaluate("""() => {
+          const x = __game, ids = people('tennis', 2), [a, b] = ids.map(id => x.players.get(id)), G = x.G;
+          const out = [];
+          for (const tOff of [-0.06, 0.2]) for (const t of [0.6, 1.2 + 0.7 * tOff, 1.9]) {
+            Object.assign(a, { tOff, lock: 0 });
+            Object.assign(G, { phase: 'fly', hitter: a, window: .34, stretch: 0, rally: 1, slow: 0, botAt: null,
+              ball: { from: { x: 300, y: 0 }, to: { x: -360, y: 0 }, T: 1.2, t, kind: 'in', power: .5, recv: a, by: b, trail: [], bounced: true } });
+            out.push(!!x.game.status(x.api, a).hot);
+          }
+          return out;
+        }""")
+        self.assertEqual(r, [False, True, False, False, True, False])
+
+    def win_match_for_sam(self, h):
+        h.evaluate("""() => {
+          const x = __game; x.startMatch(); x.run(6);
+          const [a, b] = [...x.players.values()];
+          a.score = 2; b.x = 500; x.run(.1);
+        }""")
+
+    def test_champion_still_recognised_after_rejoining_with_a_new_name(self):
+        h = self.host()
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.wait_for_function("__game.players.size === 2")
+        self.win_match_for_sam(h)
+        p.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        q.wait_for_function("document.querySelector('#status').textContent === '#2'")
+        p.reload()
+        p.fill("#name", "Nick")
+        p.click("#joinBtn")
+        h.wait_for_function("[...__game.players.values()].some(p => p.name === 'Nick' && p.connected)")
+        p.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        self.assertIn("You win", p.inner_text("#big"))
+        # the podium and the card keep the name the match was won under
+        self.assertIn("Sam", h.inner_text("#result"))
+        # a newcomer who takes the free name "Sam" does not inherit the win
+        r = self.join(h, "Sam")
+        h.wait_for_function("__game.players.size === 3")
+        r.wait_for_function("['Results', 'Watching'].includes(document.querySelector('#status').textContent)")
+        self.assertNotIn("You win", r.inner_text("#big"))
+        # the loser renaming keeps their place
+        q.reload()
+        q.fill("#name", "Leo")
+        q.click("#joinBtn")
+        q.wait_for_function("document.querySelector('#status').textContent === '#2'")
+
+    def test_tied_champions_rejoin_and_rematch_clears_the_result(self):
+        h = self.host()
+        p = self.join(h)
+        q = self.join(h, "Lee")
+        h.wait_for_function("__game.players.size === 2")
+        h.evaluate("""() => {
+          const x = __game; x.startMatch(); x.run(6.5);
+          const [a, b] = [...x.players.values()]; a.score = 2; b.score = 2;
+          const over = x.game.over; x.game.over = () => [a, b]; x.run(.05); x.game.over = over;
+        }""")
+        self.assertEqual(h.evaluate("__game.phase"), "matchEnd")
+        p.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        q.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        q.reload()
+        q.fill("#name", "Leo")
+        q.click("#joinBtn")
+        q.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        p.click("#againBtn")
+        h.wait_for_function("__game.phase === 'countdown'")
+        p.wait_for_function("document.querySelector('#status').textContent !== 'Champion'")
+        q.wait_for_function("document.querySelector('#status').textContent !== 'Champion'")
+
+    def test_result_sent_to_phones_carries_no_player_ids(self):
+        h = self.host()
+        p = self.join(h, init="""window.__seen = [];
+          const BC = BroadcastChannel; window.BroadcastChannel = function (n) { const c = new BC(n);
+            c.addEventListener('message', e => { if (e.data && e.data.m && e.data.m.t === 'st') __seen.push(JSON.stringify(e.data.m)); }); return c; };""")
+        q = self.join(h, "Lee")
+        h.wait_for_function("__game.players.size === 2")
+        self.win_match_for_sam(h)
+        p.wait_for_function("document.querySelector('#status').textContent === 'Champion'")
+        pids = h.evaluate("[...__game.players.keys()]")
+        seen = p.evaluate("__seen.filter(s => s.includes('matchEnd')).join('')")
+        self.assertTrue(seen)
+        for pid in pids:
+            self.assertNotIn(pid, seen)
+
+    def test_double_tap_scan_then_cancel_turns_the_camera_off(self):
+        h = self.host()
+        phone = self.context.new_page()
+        phone.set_viewport_size({"width": 375, "height": 667})
+        phone.add_init_script("""window.__live = 0;
+          navigator.mediaDevices.getUserMedia = () => new Promise(ok => setTimeout(() => {
+            const c = document.createElement('canvas'); c.width = c.height = 8; c.getContext('2d').fillRect(0, 0, 8, 8);
+            const s = c.captureStream(); s.getTracks().forEach(t => { __live++; const stop = t.stop.bind(t); t.stop = () => { __live--; stop(); }; });
+            ok(s); }, 150));""")
+        phone.goto(BASE + "play.html?local=1")
+        phone.evaluate("document.querySelector('#scanBtn').click(); document.querySelector('#scanBtn').click()")
+        phone.wait_for_selector("#scan:not([hidden])")
+        phone.wait_for_timeout(300)
+        self.assertEqual(phone.evaluate("__live"), 1)
+        phone.click("#scanCancel")
+        self.assertEqual(phone.evaluate("__live"), 0)
+        # cancelling while the permission prompt is still up
+        phone.evaluate("document.querySelector('#scanBtn').click()")
+        phone.evaluate("document.querySelector('#scanCancel').click()")
+        phone.wait_for_timeout(300)
+        self.assertEqual(phone.evaluate("__live"), 0)
+        self.assertTrue(phone.is_hidden("#scan"))
+
+    def test_every_game_finishes_rounds_with_two_four_and_eight_players(self):
+        h = self.host()
+        r = h.evaluate("""() => {
+          const x = __game, out = [];
+          for (const id of Object.keys(x.GAMES)) for (const n of [2, 4, 8]) {
+            x.toLobby(); for (const p of [...x.players.values()]) x.players.delete(p.pid);
+            x.setPicked(id); for (let i = 0; i < n; i++) x.addBot();
+            x.startMatch();
+            let rounds = 0, t = 0, was = x.phase;
+            while (t < 900 && x.phase !== 'matchEnd') { x.run(.5); t += .5; if (was !== 'roundEnd' && x.phase === 'roundEnd') rounds++; was = x.phase; }
+            const champs = [...x.players.values()].filter(p => p.score >= 1).length;
+            out.push([id, n, x.phase, rounds > 0 || x.phase === 'matchEnd', champs > 0, [...x.players.values()].every(p => !p.temp || !p.score)]);
+          }
+          return out.filter(r => r[2] !== 'matchEnd' || !r[3] || !r[4] || !r[5]);
+        }""")
+        self.assertEqual(r, [])
+
+    def test_malformed_phone_messages_change_nothing(self):
+        h = self.host()
+        h.evaluate("""() => {
+          window.channel = new BroadcastChannel("eggcade-v1-" + new URL(__joinUrl).searchParams.get("room"));
+          const send = (from, m) => channel.postMessage({ from, to: 'host', kind: 'msg', m });
+          channel.postMessage({ from: 'aaa', to: 'host', kind: 'hello', meta: { name: { evil: 1 }, color: 'red' } });
+          channel.postMessage({ from: 'bbb', to: 'host', kind: 'hello', meta: { name: 'Lee' } });
+          window.spam = () => {
+            for (const m of [null, 'x', 42, {}, { t: 'i', seq: 'a', x: 1 }, { t: 'i', seq: 1, x: NaN, y: Infinity }, { t: 'swing', p: 'big' },
+                             { t: 'pick', id: '__proto__' }, { t: 'emote', e: 'constructor' }, { t: 'emote', e: '0' }, { t: 'emote', e: 99 }, { t: 'nope' }])
+              send('aaa', m);
+          };
+        }""")
+        h.wait_for_function("__game.players.size === 2")
+        h.evaluate("__game.startMatch(); __game.run(6.5); spam()")
+        h.wait_for_timeout(300)
+        self.assertEqual(h.evaluate("document.querySelector('#emotes').childElementCount"), 0)
+        self.assertEqual(h.evaluate("__game.players.get('aaa').in.x"), 0)
+        self.assertEqual(h.evaluate("__game.phase"), "play")
+        self.assertNotIn("object", h.evaluate("__game.players.get('aaa').name"))
+
+    def test_tennis_draws_no_swing_cue_while_paused(self):
+        h = self.team_host()
+        h.evaluate("""() => {
+          const x = __game; people('tennis', 2);
+          x.G.t = 1; x.G.phase = 'serve';                       // the server is being told to serve
+          for (const p of teamOf(x.G.hitter.team)) drop(p.pid);
+          x.run(.2);
+          window.__words = []; const ft = CanvasRenderingContext2D.prototype.fillText;
+          CanvasRenderingContext2D.prototype.fillText = function (s, ...r) { __words.push(String(s)); return ft.call(this, s, ...r); };
+        }""")
+        h.wait_for_timeout(300)
+        words = h.evaluate("__words")
+        self.assertTrue(words)
+        self.assertFalse({"SERVE!", "SWING!", "Wait…"} & set(words))

@@ -148,7 +148,7 @@ const shaking = () => st.controls === 'shake' && st.phase === 'play' && st.alive
 
 function render() {
   const s = st, live = s.phase === 'play' || s.phase === 'countdown';
-  const w = s.winners || [], won = w.includes(me.name), who = w.length > 2 ? `${w.length} players` : joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
+  const w = s.winners || [], won = !!s.won, who = w.length > 2 ? `${w.length} players` : joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
   ui.lobbyBar.hidden = s.phase !== 'lobby';
   ui.endBar.hidden = s.phase !== 'matchEnd';
   ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
@@ -186,7 +186,7 @@ function render() {
   if (live && s.controls === 'swing' && !motionOk) big = big.replace(/^Swing/, 'Tap').replace('swing again', 'tap again').replace(' · or tap', '');
   if (s.waiting || s.paused) {
     status = 'Paused';
-    big = s.paused ? 'Bring the big screen back' : 'Waiting for players to reconnect';
+    big = s.paused ? 'Bring the big screen back' : `Waiting for ${s.waitFor ? `the ${s.waitFor}` : 'players'} to reconnect`;
   }
   ui.status.textContent = status;
   if (s.waiting || s.paused || performance.now() >= noteUntil) ui.big.textContent = big;
@@ -391,7 +391,7 @@ const ag = ui.av.getContext('2d');
 let blink = 0;
 function loop(t) {
   const now = performance.now(), a = axes();
-  const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.winners?.includes(me.name) ? 'win' : 'calm';
+  const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.won ? 'win' : 'calm';
   blink -= 1 / 60; if (blink < -3) blink = 0.12;
   ag.clearRect(0, 0, 240, 240);
   drawEgg(ag, 120 + a.x * 14, 128 + a.y * 14, 82, me.color, { mood: m, look: [a.x, a.y], blink: blink > 0, cracked: m === 'out' ? 1 : 0 });
@@ -418,15 +418,22 @@ function codeFrom(text) {
   return c.length === 4 ? c : null;
 }
 function stopScan() {
+  scan.cancelled = true;
   clearInterval(scan.timer); scan.timer = 0;
   scan.stream?.getTracks().forEach(t => t.stop()); scan.stream = null;
   scan.video.srcObject = null; scan.el.hidden = true;
 }
 async function startScan() {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return joinError('The camera only works on a secure (https) link. Type the 4-letter code instead.');
+  if (scan.opening || scan.stream) return; // a double tap must not open a second camera that nothing ever closes
   ui.joinErr.hidden = true;
-  try { scan.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
-  catch { return joinError('Camera access was blocked. Allow it in your browser settings, or type the 4-letter code.'); }
+  scan.opening = true; scan.cancelled = false;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+  catch { scan.opening = false; return joinError('Camera access was blocked. Allow it in your browser settings, or type the 4-letter code.'); }
+  scan.opening = false;
+  if (scan.cancelled || document.hidden) { stream.getTracks().forEach(t => t.stop()); return; } // left or cancelled while the permission prompt was up
+  scan.stream = stream;
   scan.el.hidden = false; scan.text.textContent = 'Point at the code on the big screen';
   scan.video.srcObject = scan.stream;
   try { await scan.video.play(); } catch {}
@@ -462,7 +469,7 @@ async function startScan() {
 }
 $('#scanBtn').onclick = startScan;
 $('#scanCancel').onclick = stopScan;
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && scan.stream) stopScan(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && (scan.stream || scan.opening)) stopScan(); });
 
 /* ---------- motion check: tap your name five times to show what the phone's sensors are reporting ---------- */
 const diag = $('#diag'); let diagTaps = 0;

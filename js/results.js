@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 export function standings(players, game, round) {
   const entrants = players.filter(p => !p.spectator || p.score).sort((a,b) => b.score - a.score);
   const places = entrants.map(p => ({
-    name:p.name, color:p.color, score:p.score,
+    pid:p.pid, name:p.name, color:p.color, score:p.score, // the host strips pid before anything leaves it
     place:entrants.findIndex(q => q.score === p.score) + 1
   }));
   return { game, round, places };
