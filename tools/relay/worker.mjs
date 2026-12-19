@@ -18,8 +18,8 @@ export default {
       if (!success) return fail(429);
       const api = new URL('https://' + env.METERED_DOMAIN + '/api/v1/turn/credentials');
       api.searchParams.set('apiKey', env.METERED_TURN_KEY);
-      const response = await fetch(api, { redirect: 'error', signal: AbortSignal.timeout(1500) });
-      if (!response.ok) return fail(502);
+      const response = await fetch(api, { redirect: 'manual', signal: AbortSignal.timeout(1500) });
+      if (!response.ok) return fail(502); // a redirect is never followed: 'manual' hands back the 3xx, which is not ok
       const data = await response.json();
       if (!Array.isArray(data)) return fail(502);
       const iceServers = [];

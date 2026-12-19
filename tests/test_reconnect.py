@@ -1,5 +1,6 @@
 """Phone recovery using the bundled PeerJS client and real browser data channels."""
 from test_eggcade import BASE, ROOT
+import re
 import test_eggcade
 import unittest
 
@@ -109,8 +110,9 @@ class Recovery(unittest.TestCase):
         h.wait_for_function('__game.players.size===2')
 
     def configure_relay(self):
-        script = (ROOT / 'js/net.js').read_text().replace(
-            "const TURN_ENDPOINT = ''", "const TURN_ENDPOINT = 'https://example.org/ice'")
+        script, n = re.subn(r"const TURN_ENDPOINT = '[^']*'", "const TURN_ENDPOINT = 'https://example.org/ice'",
+                            (ROOT / 'js/net.js').read_text())
+        assert n == 1, 'TURN_ENDPOINT setting not found in js/net.js'
         self.context.route('**/js/net.js', lambda r: r.fulfill(body=script, content_type='text/javascript'))
 
     def test_relay_configuration_reaches_both_peers(self):

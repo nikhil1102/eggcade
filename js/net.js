@@ -7,7 +7,7 @@ export const LOCAL = new URLSearchParams(location.search).has('local');
 
 // Optional deployment setting. This HTTPS endpoint supplies relay credentials.
 // Keep the provider secret on the server. See README for the response format.
-const TURN_ENDPOINT = '';
+const TURN_ENDPOINT = 'https://eggcade-relay.eggcade.workers.dev/ice'; // tools/relay; set to '' to turn the relay off
 
 function peerOptions() {
   if (!TURN_ENDPOINT) return { options: { debug: 0 } };
