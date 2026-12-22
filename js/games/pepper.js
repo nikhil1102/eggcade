@@ -1,4 +1,5 @@
 import { R0, ringPlace, drawPan, seek, nearest } from './pan.js';
+import { prop } from '../art3d.js';
 
 const fuseFor = n => n >= 4 ? 6 + Math.random() * 3 : 7 + Math.random() * 3;
 const pepperCount = n => n >= 4 ? 2 : 1;
@@ -20,7 +21,8 @@ export default {
   id: 'pepper', name: 'Hot Pepper', controls: 'roll',
   blurb: 'Watch for a burning pepper, or two with four or more eggs. Bump someone to pass it on. Holding it when it pops? You\'re out.',
   tip: 'Bump to pass the pepper',
-  view: { w: R0 + 90, h: R0 + 90 },
+  table: 'bg-deck', fry: true,
+  view: { w: R0 + 90, h: R0 + 72 },
   setup(c, list) { ringPlace(list); return { peppers: [], wait: 0.8 }; },
   step(c, dt, eggs) {
     const G = c.G;
@@ -56,7 +58,12 @@ export default {
   contain(c, eggs) { c.wallCircle(eggs, R0); },
   over(c) { const a = c.eggs(); return a.length <= 1 ? a : null; },
   nobody: 'Everyone got burned!',
-  draw(c, g, t) { drawPan(g, t); },
+  draw(c, g, t) {
+    drawPan(g, t, R0, false, 'grill');
+    const k = .1 + .05 * Math.sin(t / 420) + .03 * Math.sin(t / 137), f = g.createRadialGradient(0, 0, 40, 0, 0, R0); // the coals breathe
+    f.addColorStop(0, `rgba(255,150,40,${k})`); f.addColorStop(1, 'rgba(255,60,10,0)'); g.fillStyle = f; g.beginPath(); g.arc(0, 0, R0, 0, 7); g.fill();
+  },
+  badge: (p, c) => holds(c.G, p) ? { x: p.x, y: p.y - 150, w: 44, h: 84 } : null, // names keep clear of the pepper
   drawTop(c, g, t) {
     for (const k of c.G.peppers) {
       const h = k.holder, left = Math.max(0, k.fuse / k.total), fast = k.fuse < 3 ? 60 : 160;
@@ -66,6 +73,8 @@ export default {
       g.globalAlpha = 1;
       g.save(); g.translate(h.x, h.y - c.EGG_R - 88); g.rotate(-0.5 + Math.sin(t / 110) * 0.12);
       const f = 0.8 + 0.2 * Math.sin(t / 60);
+      const real = prop(g, 'chilli', 0, 4, .56);
+      if (real) { for (const [w, h, col] of [[11, 30, '#ff6a1a'], [7, 20, '#ffc21a'], [3.5, 11, '#fff3c4']]) { g.fillStyle = col; g.beginPath(); g.moveTo(5 - w, -40); g.quadraticCurveTo(5 - w, -40 - h * .5, 5 + Math.sin(t / 70) * 4, -40 - h * f); g.quadraticCurveTo(5 + w, -40 - h * .5, 5 + w, -40); g.arc(5, -40, w, 0, Math.PI); g.fill(); } g.restore(); continue; }
       g.fillStyle = '#ffc21a'; g.beginPath(); g.ellipse(0, -26 * f, 8 * f, 16 * f, 0, 0, 7); g.fill();
       g.fillStyle = '#e8281c'; g.strokeStyle = '#7a0e08'; g.lineWidth = 2.5;
       g.beginPath(); g.moveTo(-10, -12); g.bezierCurveTo(-16, 6, -6, 22, 10, 30); g.bezierCurveTo(8, 12, 14, 0, 8, -12); g.closePath(); g.fill(); g.stroke();

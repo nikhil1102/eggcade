@@ -57,13 +57,14 @@ function paintShell(g, r, color) {
 }
 
 // Draws a cartoon egg seen from above-ish. mood: calm | dash | scared | out | win
-export function drawEgg(g, x, y, r, color, { mood = 'calm', look = [0, 0], blink = false, squash = 0, cracked = 0 } = {}) {
+export function drawEgg(g, x, y, r, color, { mood = 'calm', look = [0, 0], blink = false, squash = 0, cracked = 0, lean = 0 } = {}) {
   g.save();
   g.translate(x, y);
   const sx = 1 + squash, sy = 1 - squash * 0.6;
   // shadow
   g.fillStyle = 'rgba(8,3,26,.2)'; g.beginPath(); g.ellipse(r * 0.24, r * 0.99, r * 1.04 * sx, r * 0.33, 0, 0, 7); g.fill();
   g.fillStyle = 'rgba(8,3,26,.42)'; g.beginPath(); g.ellipse(r * 0.08, r * 0.93, r * 0.68 * sx, r * 0.18, 0, 0, 7); g.fill(); // darkest where it touches
+  if (lean) { g.translate(0, r * .9); g.rotate(lean); g.translate(0, -r * .9); } // tips from where it stands
   g.scale(sx, sy);
   // shell: egg shape (narrower top)
   const shell = shellArt.get(color);

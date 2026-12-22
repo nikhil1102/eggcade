@@ -27,6 +27,7 @@ export default {
   teams: TEAMS.map(t => t.name), // the host pauses while either side has nobody who can play
   blurb: 'Two teams. Knock the slippery butter into the other team\'s goal. First to 2 goals wins. If overtime ends level, push the butter into their half to win.',
   tip: 'Push the butter into their goal',
+  table: 'bg-table',
   view: { w: HW + 120, h: HH + 80 },
   fill: n => n % 2, // a bot evens out the teams
   setup(c, list) {

@@ -144,6 +144,7 @@ export default {
   blurb: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 5 points.',
   quick: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 3 points.',
   tip: 'Swing when it says SWING! · or tap',
+  table: 'bg-table',
   view: { w: HW + 110, h: HH + 90 },
   fill: n => n % 2, // a bot evens out the teams
   setup(c, list) {

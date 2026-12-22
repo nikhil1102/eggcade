@@ -6,7 +6,9 @@ export default {
   id: 'rumble', name: 'Pan Rumble', controls: 'roll',
   blurb: 'Bump the other eggs off the hot pan. Last egg standing wins.',
   tip: 'Tilt to roll · tap to dash',
-  view: { w: R0 + 90, h: R0 + 90 },
+  table: 'bg-stove', fry: true,
+  // The camera moves in as the pan shrinks, so the last eggs standing are the biggest.
+  view(c) { const r = c.phase === 'lobby' || c.phase === 'countdown' ? R0 : Math.max(210, c.G.panR); return { w: r + 90, h: r + 82 }; },
   setup(c, list) { ringPlace(list); return { panR: R0 }; },
   step(c, dt, eggs) {
     const G = c.G;

@@ -27,23 +27,24 @@ h1 span { color:var(--yolk); text-shadow:0 .06em #f38828,0 .105em #a63458,0 .14e
 .solo:hover { color:var(--cream) }
 .solo svg { width:23px; height:23px }
 #art { width:111%; margin-left:-5%; user-select:none; -webkit-tap-highlight-color:transparent }
-#art svg { display:block; width:100%; height:auto; overflow:visible }
+.scene { position:relative; width:100%; aspect-ratio:760/550 }
+.scene img { position:absolute; inset:0; width:100%; height:100%; display:block }
 #art:hover { filter:none }
-.cast { animation:float 4s ease-in-out infinite; transform-box:fill-box; transform-origin:center }
-.left { animation-delay:-1.6s }
-.right { animation-delay:-2.6s }
+.cast { animation:float 4s ease-in-out infinite; transform-origin:46.6% 36% }
+.left { transform-origin:25% 51%; animation-delay:-1.6s }
+.right { transform-origin:71% 45%; animation-delay:-2.6s }
 .toss .cast { animation:toss .65s ease-in-out, float 4s .65s ease-in-out infinite }
 .toss .left { animation-delay:.08s,.73s }
 .toss .right { animation-delay:.14s,.79s }
-@keyframes toss { 50% { transform:translateY(-16%) rotate(172deg) } 100% { transform:rotate(360deg) } }
-@keyframes float { 50% { transform:translateY(-7px) rotate(2deg) } }
+@keyframes toss { 50% { transform:translateY(-9%) rotate(172deg) } 100% { transform:rotate(360deg) } }
+@keyframes float { 50% { transform:translateY(-1.6%) rotate(2deg) } }
 h2 { font-size:clamp(26px,2.45vw,36px); letter-spacing:-.025em }
 .arrows { gap:10px }
 .arrows .round { width:40px; min-height:40px }
 #games { display:grid; grid-auto-columns:calc((100% - 3 * var(--gap)) / 4); grid-auto-flow:column; --gap:clamp(15px,1.6vw,24px); gap:var(--gap); scroll-snap-type:x mandatory; scroll-behavior:smooth; overflow:auto; scrollbar-width:none; padding:18px 5px 20px; margin:0 -5px }
 #games::-webkit-scrollbar { display:none }
 #games button { scroll-snap-align:start; display:block; color:var(--cream); padding:0; overflow:hidden; background:#302453; border:2px solid #483771; border-radius:22px; box-shadow:0 6px #110c28 }
-#games button > svg { width:100%; height:auto; display:block }
+#games button > :is(svg,img,canvas) { width:100%; height:auto; display:block }
 #games button span { display:flex; align-items:center; justify-content:space-between; padding:16px; font-size:clamp(16px,1.42vw,21px); text-align:left }
 #games span svg { width:18px; color:var(--dim) }
 #games button:is(:hover,:focus-visible) { transform:translateY(-4px); border-color:var(--cream); filter:none }
@@ -51,7 +52,7 @@ footer { padding:32px 0; color:var(--dim); gap:14px; font-size:15px }
 dialog { padding:0; width:min(92vw,430px); max-height:90dvh; border-radius:26px; border:2px solid var(--line); background:var(--ink2); color:var(--cream); overflow:auto }
 dialog::backdrop { background:#0e082acc; backdrop-filter:blur(8px) }
 #close { position:absolute; right:12px; top:12px; background:var(--ink2) }
-#preview svg { display:block; width:100%; max-height:33vh }
+#preview :is(svg,img,canvas) { display:block; width:100%; max-height:33vh }
 .info { padding:26px }
 .info .btn { margin-top:24px; width:100% }
 #rules p { margin:8px 0 14px; color:var(--dim) }

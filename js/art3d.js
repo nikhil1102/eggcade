@@ -15,9 +15,20 @@ export function prop(g, name, x, y, size = 1, frame = 0) {
   const f = a[((Math.round(frame) % a.length) + a.length) % a.length];
   g.drawImage(f.cv, x + f.x * size, y + f.y * size, f.w * size, f.h * size); return true;
 }
+// The table an arena stands on. It fills the screen whatever its shape, and drifts a little against the arena for depth.
+const table = { cv: null, key: '' }; // scaled once per screen size, so each frame is a plain copy
+export function backdrop(g, name, W, H, dx = 0, dy = 0) {
+  const a = ready.get(name); if (!a) return;
+  const m = 12, d = g.getTransform().a, key = `${name} ${W} ${H} ${d}`;
+  if (table.key !== key) {
+    const { cv } = a[0], t = table.cv ||= document.createElement('canvas'), w = (W + m * 2) * d, h = (H + m * 2) * d, k = Math.max(w / cv.width, h / cv.height);
+    t.width = w; t.height = h; t.getContext('2d').drawImage(cv, (w - cv.width * k) / 2, (h - cv.height * k) / 2, cv.width * k, cv.height * k); table.key = key;
+  }
+  g.drawImage(table.cv, dx - m, dy - m, W + m * 2, H + m * 2);
+}
 export const turnFrame = (name, angle) => angle / (Math.PI * 2) * (art(name)?.length || 1);
 
-async function load(name) {
+export async function load(name) {
   const { n, x, y, w, h, colors } = LIST[name], img = new Image();
   try {
     await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = new URL(`../art/${name}.webp`, import.meta.url).href; }); // decode() would wait for a hidden tab to be shown
@@ -27,7 +38,7 @@ async function load(name) {
       cv.getContext('2d').drawImage(img, i * fw, 0, fw, cv.height, 0, 0, fw, cv.height); frames.push({ cv, x, y, w, h });
     }
     ready.set(name, frames);
-    if (colors) setShells(new Map(colors.map((c, i) => [c, frames[i]])));
+    if (colors) { setShells(new Map(colors.map((c, i) => [c, frames[i]]))); dispatchEvent(new Event('shells')); }
   } catch (e) { console.info(`No 3D art for ${name}, using painted art`); }
   left--;
 }

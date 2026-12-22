@@ -22,7 +22,8 @@ export default {
   id: 'rotten', name: 'Rotten Egg', controls: 'roll',
   blurb: 'One of you is secretly rotten: check your phone. The rotten egg spoils everyone it bumps, and they join in. Stay fresh until the clock runs out.',
   tip: 'Look at your phone · trust nobody',
-  view: { w: R0 + 90, h: R0 + 90 },
+  table: 'bg-alley',
+  view: { w: R0 + 90, h: R0 + 74 },
   fill: n => Math.max(0, 3 - n),
   setup(c, list) {
     ringPlace(list);
@@ -70,13 +71,14 @@ export default {
   },
   draw(c, g, t) {
     const G = c.G;
-    drawPan(g, t);
+    drawPan(g, t, R0, false, 'lid');
     if (G.pulse > 0) { g.fillStyle = `rgba(155,209,46,${0.25 * G.pulse})`; g.beginPath(); g.arc(0, 0, R0, 0, 7); g.fill(); } // somebody, somewhere, just got spoiled
   },
+  labelText: (c, p) => c.G.stage === 'reveal' && p === c.G.zero ? `${p.name} started it!` : null,
   drawTop(c, g, t) {
     const G = c.G;
     g.textAlign = 'center';
-    if (!c.solo && G.stage === 'hide' && c.phase === 'play') {
+    if (!c.solo && G.stage === 'hide' && c.phase === 'play' && G.t > .7) { // once "Go!" has cleared
       g.font = '800 64px Titan, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f';
       g.strokeText('Look at your phone', 0, -10); g.fillStyle = GREEN; g.fillText('Look at your phone', 0, -10);
       g.font = '700 30px Nunito, system-ui'; g.lineWidth = 7; g.strokeText('One of you is rotten. Don\'t show anyone.', 0, 40); g.fillStyle = '#fff6e6'; g.fillText('One of you is rotten. Don\'t show anyone.', 0, 40);
@@ -86,9 +88,6 @@ export default {
         g.strokeStyle = GREEN; g.lineWidth = 4; g.lineCap = 'round';
         for (const s of [-1, 0, 1]) { g.beginPath(); for (let i = 0; i <= 4; i++) { const y = p.y - 104 - i * 9 - ((t / 30) % 9), x = p.x + s * 20 + Math.sin(i * 1.6 + t / 160 + s) * 6; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
       }
-      const z = G.zero;
-      g.font = '800 24px Titan, system-ui'; g.lineWidth = 6; g.strokeStyle = '#17120f';
-      g.strokeText('IT STARTED HERE', z.x, z.y + 76); g.fillStyle = GREEN; g.fillText('IT STARTED HERE', z.x, z.y + 76);
     }
   },
   bot(c, p) {

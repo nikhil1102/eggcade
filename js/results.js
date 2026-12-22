@@ -1,6 +1,7 @@
 import { portrait } from './illustrations.js';
 import { drawEgg } from './shared.js';
 import { icon } from './icons.js';
+import { prop } from './art3d.js';
 
 // Keep a snapshot so late arrivals and departures don't rewrite the podium.
 export function standings(players, game, round, points = false) {
@@ -32,7 +33,8 @@ export function showPodium(panel, result, solo, replay, lobby) {
   for (const p of onStage) {
     const step = document.createElement('div');
     step.dataset.place = p.place;
-    step.innerHTML = `${portrait(p.color, p.place === 1)}<div><b></b><span>${scored(result, p.score)}</span><strong>${p.place}</strong></div>`;
+    step.innerHTML = `<div><b></b><span>${scored(result, p.score)}</span><strong>${p.place}</strong></div>`;
+    step.prepend(portrait(p.color, p.place === 1));
     step.querySelector('b').textContent = p.name;
     podium.append(step);
   }
@@ -71,11 +73,11 @@ function resultCanvas(result) {
   text('Eggcade',540,106,62,cream);
   text(winners.length > 1 ? 'Champions!' : result.points ? 'Party champion!' : 'Match champion!',540,238,96,gold);
   const cols = Math.min(4,winners.length), rows = Math.ceil(winners.length / cols);
-  const width = Math.min(820/cols,740), radius = Math.min(width*.34, rows===1?144:80);
+  const width = Math.min(820/cols,740), radius = Math.min(width*.34, rows===1?132:80);
   winners.forEach((p,i) => {
     const row = Math.floor(i/cols), count = Math.min(cols, winners.length-row*cols);
-    const x = 540+(i%cols-(count-1)/2)*width, y = rows===1?490:390+row*277;
-    drawEgg(g,x,y,radius,p.color,{mood:'win'});
+    const x = 540+(i%cols-(count-1)/2)*width, y = rows===1?528:390+row*277;
+    drawEgg(g,x,y,radius,p.color,{mood:'win'}); if (rows===1) prop(g,'crown',x,y-radius*1.14,radius/86);
     text(p.name,x,y+radius+62,Math.min(width/5,72),cream,width-10);
   });
   text(game,540,909,54,gold);

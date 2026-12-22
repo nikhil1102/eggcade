@@ -1003,3 +1003,27 @@ class Eggcade(unittest.TestCase):
         words = h.evaluate("__words")
         self.assertTrue(words)
         self.assertFalse({"SERVE!", "SWING!", "Wait…"} & set(words))
+
+    def test_every_game_has_its_cover_and_table(self):
+        """A game can't ship with a blank cover, an empty table or a missing arena picture."""
+        page = self.context.new_page()
+        page.goto(BASE + "index.html")
+        missing = page.evaluate("""async () => {
+          const { GAMES, ORDER } = await import('/js/games/index.js'), list = (await import('/js/art-list.js')).default, bad = [];
+          for (const id of ORDER) if (!list[GAMES[id].table]) bad.push(id + ': no table');
+          for (const f of [...ORDER.map(id => 'cover-' + id), 'cover-party', 'cover-shuffle', 'hero-pan', 'hero-left', 'hero-right', 'hero-lead', ...Object.keys(list)]) if (!(await fetch(`/art/${f}.webp`)).ok) bad.push(f);
+          return bad;
+        }""")
+        self.assertEqual(missing, [])
+        self.assertTrue(page.evaluate("[...document.querySelectorAll('.scene img')].length === 4"))
+
+    def test_a_knocked_out_egg_is_fried_until_the_next_round(self):
+        result = self.host().evaluate("""() => {
+          const x = __game; for (let i = 0; i < 3; i++) x.addBot();
+          x.startMatch(); for (let i = 0; i < 900 && x.phase !== 'play'; i++) x.run(1 / 60);
+          const p = [...x.players.values()][0], before = x.fried;
+          p.x = 470; p.y = 0; x.run(.8); const after = x.fried;
+          for (let i = 0; i < 9000 && x.phase !== 'countdown'; i++) x.run(1 / 60);
+          return [before, after >= 1, x.phase, x.fried];
+        }""")
+        self.assertEqual(result, [0, True, "countdown", 0])

@@ -52,6 +52,7 @@ export default {
   id: 'chef', labelSide:true, name: 'Chef\'s Looking', controls: 'roll',
   blurb: 'Race across the counter while the chef\'s back is turned. When the chef looks, hold your phone flat and still: anyone moving goes back to the start.',
   tip: 'Tilt to run · freeze when the chef looks',
+  table: 'bg-table',
   view: { w: HW + 190, h: HH + 80 },
   setup(c, list) { line(list); return { mode: 'go', t: 0, len: 2.4, time: TIME, fx: [], done: null }; },
   speed() { return SLOW; },

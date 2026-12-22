@@ -6,7 +6,7 @@ import { R0 } from './games/pan.js';
 import { marquee, cover } from './illustrations.js';
 import { standings, showPodium } from './results.js';
 import { soloControls } from './solo.js';
-import { loadArt, artLeft } from './art3d.js';
+import { loadArt, art, artLeft, backdrop, prop } from './art3d.js';
 import { conduct, musicOn, setMusic } from './music.js';
 import { LENGTHS, TOUR, BOARD, LAST_BOARD, planParty, award, showTour, tourAt, showBoard, boardAt } from './party.js';
 import { icon, paintIcons, sprite, paintSprites } from './icons.js';
@@ -57,7 +57,7 @@ function preview(id) {
   pv = GAMES[id] || GAMES.rumble; pvT = 0;
   const list = [...players.values()];
   for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, tint: null, crumbs: 0 });
-  labels.clear();
+  labels.clear(); fried.length = 0;
   try { G = pv.setup(api, list) || {}; }
   catch (e) { console.warn('preview failed', id, e); pv = GAMES.rumble; G = pv.setup(api, list) || {}; } // a broken preview must never take the lobby down
 }
@@ -369,7 +369,7 @@ const purgeTemps = () => { for (const p of players.values()) if (p.temp || p.ret
 
 function startMatch() {
   if (!canStart()) return toLobby();
-  clearTimeout(autoTimer); confetti.length = 0; parts.length = 0; hideBanner();
+  clearTimeout(autoTimer); confetti.length = 0; parts.length = 0; fried.length = 0; hideBanner();
   for (const p of players.values()) { p.score = 0; p.spectator = false; }
   result = undefined;
   round = 0; lastWinners = []; lastGame = null; deck = [];
@@ -421,6 +421,7 @@ function nextRound() {
   const list = [...players.values()].filter(p => p.connected || p.bot);
   for (const p of players.values()) { p.alive = false; p.fall = -1; p.spectator = !(p.connected || p.bot); }
   for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, tint: null, crumbs: 0, outAt: undefined });
+  fried.length = 0;
   G = game.setup(api, list) || {};
   el.lobby.classList.add('away');
   el.lobby.inert = true;
@@ -555,7 +556,9 @@ function step(dt) {
   }
   if (phase === 'play') gm.step(api, dt, eggs);
   gm.contain?.(api, eggsNow(), phase === 'play');
-  for (const p of players.values()) if (p.fall >= 0) { p.fall += dt; p.x += p.vx * dt * 0.5; p.y += p.vy * dt * 0.5; if (p.fall > 0.55 && !p.cracked) { p.cracked = true; sfx.crack(); } }
+  for (const p of players.values()) if (p.fall >= 0) { p.fall += dt; p.x += p.vx * dt * 0.5; p.y += p.vy * dt * 0.5; if (p.fall > 0.55 && !p.cracked) { p.cracked = true; sfx.crack(); fry(p); } }
+  for (const f of fried) f.t += dt;
+  if (!REDUCED) for (const p of players.values()) wobble(p, dt);
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; if (q.t <= 0) parts.splice(i, 1); }
   shake *= 0.86;
   // phase clock
@@ -586,6 +589,17 @@ function knockOut(p) {
   setTimeout(() => { if (key !== roundKey) return; p.alive = false; sendState(p); renderScore(); }, 900);
   renderScore();
 }
+// An egg leans the way it is going and wobbles upright again. Only the picture moves; the physics never see it.
+function wobble(p, dt) {
+  const want = Math.max(-.3, Math.min(.3, p.vx / 1300)); // a soft spring with a little overshoot
+  p.leanV = (p.leanV || 0) + ((want - (p.lean || 0)) * 190 - (p.leanV || 0) * 11) * dt; p.lean = (p.lean || 0) + p.leanV * dt;
+}
+const fried = []; // what is left of the eggs that went out this round
+function fry(p) {
+  const d = Math.hypot(p.x, p.y), k = Math.min(1, (R0 - 44) / (d || 1));
+  if (cur().fry) fried.push({ x: p.x * k, y: p.y * k, a: Math.random() * 6, t: 0 });
+  if (!REDUCED) for (let i = 0; i < 14; i++) { const a = Math.random() * 7, v = 90 + Math.random() * 330, t = .5 + Math.random() * .5; parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t, t0: t, c: colorOf(p), r: 6 + Math.random() * 8, shard: Math.random() * 6 }); }
+}
 function puff(x, y, c, sp) { if (REDUCED) return; const a = Math.random() * 7, v = sp * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.5, t0: 0.5, c, r: 3 + Math.random() * 4 }); }
 function bubble(R) { if (REDUCED) return; const a = Math.random() * 7, d = Math.sqrt(Math.random()) * R * 0.95; parts.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, t: 0.8, t0: 0.8, c: 'oil', r: 2 + Math.random() * 4 }); }
 function flash(big, small, ms = 1200) { banner(big, small); const key = roundKey; setTimeout(() => { if (key === roundKey && phase === 'play' && !waitingT) hideBanner(); }, ms); }
@@ -605,17 +619,29 @@ let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, s: 1 }, lastDraw = -1e9;
 function resize() { lastDraw = -1e9; dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
 addEventListener('resize', resize); resize();
 
-const labels = new Map(); // pid -> how far a name tag has been lifted clear of its neighbours
+const labels = new Map(); // pid -> where a name tag sits against its egg: the spot it picked, and how far it has popped up there
+const over = (ax, ay, aw, ah, bx, by, bw, bh) => Math.max(0, (aw + bw) / 2 - Math.abs(ax - bx)) * Math.max(0, (ah + bh) / 2 - Math.abs(ay - by));
 function nameTags(tags) {
-  const placed = phase === 'lobby' || !cur().badge ? [] : tags.map(q => ({ ...cur().badge(players.get(q.pid)), pid: q.pid }));
-  for (const q of tags) { // front to back is already sorted, so tags lift away from the crowd
-    let up = 0;
-    if (!q.fixed) for (let i = 0; i < 4; i++) { const hit = placed.find(o => (o.pid ? o.pid !== q.pid : true) && Math.abs(o.x - q.x) < (o.w + q.w) / 2 + 2 && Math.abs(o.y - (q.y - up)) < 31); if (!hit) break; up = q.y - hit.y + 32; if (up > 84 || up < 0) { up = Math.max(0, Math.min(84, up)); break; } }
-    const was = labels.get(q.pid) ?? 0, lift = was + (up - was) * .2; labels.set(q.pid, lift);
-    q.y -= lift; placed.push({ x: q.x, y: q.y, w: q.w });
-    g.fillStyle = 'rgba(20,12,44,.78)'; roundRect(q.x - q.w / 2, q.y, q.w, 28, 14); g.fill();
-    g.font = '800 20px Nunito, system-ui'; g.textAlign = 'center'; g.fillStyle = q.c; g.fillText(q.text, q.x, q.y + 20.5, q.w - 14);
-    if (q.lead) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', q.side ? q.x + q.w / 2 + 20 : q.x, q.side ? q.y + 24 : q.y - 5); }
+  const gm = cur(), badges = phase === 'lobby' || !gm.badge ? [] : tags.flatMap(q => { const b = gm.badge(players.get(q.pid), api); return b ? [{ h: 34, ...b, pid: q.pid }] : []; }), placed = [];
+  for (const q of tags) { // every tag looks for a place where it hides nobody's face and no other name
+    const was = labels.get(q.pid) || { at: 0, k: 1 };
+    if (!q.fixed) {
+      const out = q.r + 12 + q.w / 2, spots = [[0, 0], [0, 2 * q.r + 62], [out, q.r + 38], [-out, q.r + 38], [0, -34]];
+      const cost = spots.map(([dx, dy], i) => {
+        const x = q.x + dx, y = q.y + dy + 14; let n = [0, 260, 420, 420, 200][i] - (i === was.at ? 340 : 0); // staying put is worth something, so tags don't flicker
+        for (const o of tags) if (o !== q) n += over(x, y, q.w, 28, o.ex, o.ey, o.r * 1.7, o.r * 1.7);
+        for (const o of placed) n += 3 * over(x, y, q.w + 6, 32, o.x, o.y + 14, o.w, 28);
+        for (const o of badges) if (o.pid !== q.pid || i > 1) n += 2 * over(x, y, q.w, 28, o.x, o.y + 14, o.w, o.h);
+        return n;
+      });
+      const at = cost.indexOf(Math.min(...cost)); if (at !== was.at) { was.at = at; was.k = REDUCED ? 1 : .3; } // pops up in the new spot; sliding there would cross a face
+      was.k += (1 - was.k) * .22; labels.set(q.pid, was); q.x += spots[at][0]; q.y += spots[at][1]; q.k = was.k;
+    }
+    placed.push({ x: q.x, y: q.y, w: q.w });
+    g.save(); g.translate(q.x, q.y + 14); g.scale(q.k || 1, q.k || 1); g.translate(-q.x, -q.y - 14);
+    g.fillStyle = 'rgba(20,12,44,.82)'; roundRect(q.x - q.w / 2, q.y, q.w, 28, 14); g.fill();
+    g.font = '800 20px Nunito, system-ui'; g.textAlign = 'center'; g.fillStyle = q.c; g.fillText(q.text, q.x, q.y + 20.5, q.w - 14); g.restore();
+    if (q.lead && !art('crown')) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', q.side ? q.x + q.w / 2 + 20 : q.x, q.side ? q.y + 24 : q.y - 5); }
   }
 }
 function draw(t) {
@@ -634,16 +660,22 @@ function draw(t) {
   cam.x += (want.x - cam.x) * ease; cam.y += (want.y - cam.y) * ease; cam.s += (want.s - cam.s) * ease;
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H); // the page background (the dark arcade grid) shows through
+  g.clearRect(0, 0, W, H); // the page background shows through until the table has loaded
   const sh = shake > 0.3 ? [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake] : [0, 0];
+  if (gm.table) backdrop(g, gm.table, W, H, sh[0] * .4, sh[1] * .4);
   g.translate(cam.x + sh[0], cam.y + sh[1]); g.scale(cam.s, cam.s);
 
   gm.draw(api, g, t, vertical);
   if (vertical) { g.save(); g.rotate(-Math.PI/2); }
 
+  for (const f of fried) { const k = Math.min(1, f.t / .22), s = .8 * (REDUCED ? 1 : k * (1 + .5 * Math.sin(k * Math.PI))); g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.fillStyle = 'rgba(8,3,26,.3)'; g.beginPath(); g.ellipse(3, 5, 58 * s, 50 * s, 0, 0, 7); g.fill(); prop(g, 'fried', 0, 0, s); g.restore(); }
   for (const q of parts) { // oil bubbles & sparks
     const k = q.t / q.t0;
     if (q.c === 'oil') { g.strokeStyle = `rgba(255,235,190,${0.35 * k})`; g.lineWidth = 1.5; g.beginPath(); g.arc(q.x, q.y, q.r * (1.6 - k), 0, 7); g.stroke(); }
+    else if (q.shard) { // bits of shell: they tumble, and show their white inside
+      g.save(); g.translate(q.x, q.y); g.rotate(q.shard + q.t * 9); g.scale(1, Math.cos(q.shard + q.t * 13)); g.globalAlpha = Math.min(1, k * 2.5); g.fillStyle = Math.cos(q.shard + q.t * 13) > 0 ? q.c : '#fff6e6';
+      g.beginPath(); g.moveTo(-q.r, q.r * .5); g.lineTo(-q.r * .3, -q.r * .8); g.lineTo(q.r * .4, -q.r * .3); g.lineTo(q.r, q.r * .2); g.lineTo(q.r * .1, q.r * .8); g.fill(); g.restore();
+    }
     else { g.fillStyle = q.c; g.globalAlpha = k; g.beginPath(); g.arc(q.x, q.y, q.r * k + 1, 0, 7); g.fill(); g.globalAlpha = 1; }
   }
 
@@ -651,6 +683,7 @@ function draw(t) {
 
   // eggs, back to front
   const list = [...players.values()].filter(p => p.alive || p.fall >= 0).sort((a, b) => a.y - b.y);
+  const big = gm.controls === 'roll' && gm.physics !== false ? 1.1 : 1; // drawn a touch larger than they collide, for the sofa
   const leader = phase !== 'lobby' ? rank()[0] : null, tags = [];
   for (const p of list) {
     const c = colorOf(p);
@@ -663,16 +696,17 @@ function draw(t) {
     g.globalAlpha = alpha;
     const sp = Math.hypot(p.vx, p.vy);
     const x = vertical ? p.y : p.x, y = vertical ? -p.x : p.y;
-    drawEgg(g, x, y, r, c, { mood, look: vertical ? [p.look[1],-p.look[0]] : p.look, blink: p.blink > 0, squash: Math.min(0.12, sp / 5000) + (p.hitT > 0 ? 0.1 : 0), cracked: p.cracked ? 1 : 0 });
+    drawEgg(g, x, y - r * (big - 1), r * big, c, { mood, look: vertical ? [p.look[1],-p.look[0]] : p.look, blink: p.blink > 0, squash: Math.min(0.12, sp / 5000) + (p.hitT > 0 ? 0.1 : 0), cracked: p.cracked ? 1 : 0, lean: gm.controls === 'roll' && !vertical ? p.lean || 0 : 0 });
+    if (leader === p && p.score > 0 && p.fall < 0) prop(g, 'crown', x + (p.lean || 0) * r * 1.6, y - r * 1.16, r / 118); // the leader wears it
     g.globalAlpha = 1;
     if (p.fall < 0) {
       g.font = '800 20px Nunito, system-ui'; g.textAlign = 'center';
-      const label = (!p.connected && !p.bot ? '⚠ ' : '') + p.name;
+      const label = (!p.connected && !p.bot ? '⚠ ' : '') + (phase !== 'lobby' && gm.labelText?.(api, p) || p.name);
       const w = Math.min(vertical ? 135 : 240, g.measureText(label).width + 18);
       const side = gm.labelSide && !vertical;
       const lx = side ? x + (x > 300 ? -1 : 1) * (r + 16 + w / 2) : x;
       const ly = side ? y - 12 : gm.labelUnder?.(api, p) ? y + r + 10 : y - r - 52; // a game can hang the name under an egg that sits at the top edge
-      tags.push({ pid: p.pid, x: lx, y: ly, w, text: label, side, fixed: side || !!gm.labelUnder?.(api, p), lead: leader === p && p.score > 0, c: (phase !== 'lobby' && gm.labelColor?.(api, p)) || c });
+      tags.push({ pid: p.pid, ex: x, ey: y, r, x: lx, y: ly, w, text: label, side, fixed: side || !!gm.labelUnder?.(api, p), lead: leader === p && p.score > 0, c: (phase !== 'lobby' && gm.labelColor?.(api, p)) || c });
       const wait = p.bot ? BOT_DASH_CD : DASH_CD;
       if (p.cd > 0 && p.cd < wait * .97 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.cd / wait)); g.stroke(); }
     }
@@ -800,6 +834,7 @@ $('#quit').onclick = openMenu;
 $('#resume').onclick = () => menu.close();
 menu.onclose = () => { last = performance.now(); acc = 0; broadcastState(); };
 $('#toRoom').onclick = () => { menu.close(); toLobby(); };
+$('#fs').hidden = !document.fullscreenEnabled || (solo && innerWidth <= 760); // useless where it can't work, and in the way on a phone
 $('#fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.open) { openMenu(); if (menu.open) e.preventDefault(); } if (e.key === 'n') $('#music').click(); if (e.key === 'm') el.mute.click(); if (e.key === 'f') $('#fs').click(); });
 addEventListener('pointerdown', unlockAudio);
@@ -860,7 +895,7 @@ if (solo) {
   }
 }
 requestAnimationFrame(frame);
-loadArt(['shells', 'pan']); // the lobby's own art first
+loadArt(['shells', 'pan', 'bg-stove']); // the lobby's own art first
 // for automated tests
-window.__game = { players, api, GAMES, get phase() { return phase; }, get game() { return game; }, get G() { return G; }, setPicked, startMatch, toLobby, addBot, get partyRun() { return run; }, get round() { return round; }, artLeft,
+window.__game = { players, api, GAMES, get phase() { return phase; }, get game() { return game; }, get G() { return G; }, setPicked, startMatch, toLobby, addBot, get partyRun() { return run; }, get round() { return round; }, get fried() { return fried.length; }, artLeft,
   run(sec) { for (let i = 0; i < sec * 60; i++) step(STEP); } };

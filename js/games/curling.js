@@ -47,6 +47,7 @@ export default {
   id: 'curling', name: 'Egg Curling', controls: 'swing', zones: false, physics: false, eggR: R,
   blurb: 'Take turns sliding your egg down the counter. Swing once to lock your aim, swing again to lock your power. Closest to the middle of the plate wins.',
   tip: 'Swing to aim, swing again for power · or tap',
+  table: 'bg-table',
   view: { w: HW + 70, h: HH + 150 },
   setup(c, list) {
     const order = c.solo ? [...list] : shuffled(list);

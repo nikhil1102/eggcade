@@ -1,6 +1,6 @@
 /* The big screen. */
 html, body { height:100%; overflow:hidden }
-canvas { position:fixed; inset:0; width:100%; height:100%; display:block }
+canvas:not(.egg) { position:fixed; inset:0; width:100%; height:100%; display:block }
 h2 { margin:8px 0 0; font:800 16.1px/1 var(--display); letter-spacing:-.01em; color:var(--cyan) }
 h2 span { color:var(--dim) }
 
@@ -113,7 +113,9 @@ h2 span { color:var(--dim) }
 }
 
 #marquee { width:min(45vh,75vw) }
-#marquee svg, .lineup svg, #games svg { width:100%; height:auto; display:block }
+.scene { position:relative; width:100%; aspect-ratio:760/550 }
+.scene img { position:absolute; inset:0; width:100%; height:100%; display:block }
+.lineup svg, #games svg { width:100%; height:auto; display:block }
 #gate > div { gap:clamp(10px,2vh,24px) }
 #gate .logo { font-size:clamp(42px,8vh,84px) }
 #gate .logo img { display:none }
@@ -171,24 +173,27 @@ h2 span { color:var(--dim) }
 .podium { display:flex; justify-content:center; align-items:end; gap:clamp(4px,1vw,14px); width:min(720px,100%); margin:1vh 0 }
 .podium > div { width:32%; animation:hop .48s cubic-bezier(.24,1.5,.44,1) both }
 @keyframes hop { from { transform:translateY(12%) scale(.85); opacity:0 } }
-.podium svg { display:block; width:min(64%,17vh); margin:auto }
-.podium > div > div { background:#9286e4; border-radius:20px 20px 12px 12px; box-shadow:inset 0 4px #ffffff50, inset 0 -8px #19123444,0 6px #180e37; color:var(--ink); display:grid; padding:14px 6px; justify-items:center; gap:2px }
+.podium :is(svg,img,canvas) { display:block; width:min(64%,17vh); margin:auto }
+.podium > div > div { background:#9286e4; position:relative; border-radius:4px 4px 12px 12px; box-shadow:inset 0 3px #ffffff50, inset 0 -10px #19123444,0 8px #180e37; color:var(--ink); display:grid; padding:14px 6px; justify-items:center; gap:2px }
+.podium > div > div::before { content:''; position:absolute; inset:-17px 0 auto; height:18px; background:inherit; filter:brightness(1.22); clip-path:polygon(6% 0,94% 0,100% 100%,0 100%) } /* the top of the step, so the eggs stand on something */
+img.cover { height:auto }
+.podium .egg { position:relative; z-index:1; margin-bottom:-4px }
 .podium b { font:900 clamp(14px,2.1vw,25px)/1.1 var(--body); overflow-wrap:anywhere }
 .podium span { font-size:clamp(13px,1.6vw,17px) }
 .podium strong { font:400 clamp(26px,5vh,62px)/1.2 var(--display); color:#fff8e9; text-shadow:0 3px #17102e50 }
-.podium [data-place="1"] svg { width:min(88%,22vh) }
+.podium [data-place="1"] :is(svg,img,canvas) { width:min(88%,22vh) }
 .podium [data-place="1"] > div { background:var(--yolk) }
 .podium [data-place="1"] strong { font-size:clamp(40px,8vh,96px) }
 .podium [data-place="3"] > div { background:#f693ad }
 .podium.many { flex-wrap:wrap }
 .podium.many > div { width:23% }
-.podium.many [data-place] svg { width:min(80%,11vh) }
+.podium.many [data-place] :is(svg,img,canvas) { width:min(80%,11vh) }
 .podium.many strong { display:none }
 .podium.many b { font-size:clamp(13px,1.35vw,18px); text-wrap:balance }
 .podium.many > div > div { padding:8px 5px 12px }
 @media (max-width:600px) {
   .podium.many > div { width:47% }
-  .podium.many [data-place] svg { width:6vh }
+  .podium.many [data-place] :is(svg,img,canvas) { width:6vh }
 }
 #result .btns { display:flex; justify-content:center; gap:12px }
 #result .btns > * { font-size:clamp(14px,3vw,20px); padding-inline:clamp(10px,3vw,30px) }
@@ -209,7 +214,7 @@ h2 span { color:var(--dim) }
 #qr[aria-expanded="true"] #miniQR, #qr[aria-expanded="false"] #featured { display:none }
 #miniQR { width:100%; height:100% }
 #featured { width:100%; height:100% }
-#featured svg { width:auto; height:100%; position:relative; left:50%; transform:translateX(-50%) }
+#featured :is(svg,img,canvas) { width:auto; height:100%; position:relative; left:50%; transform:translateX(-50%) }
 #qr:disabled { background:var(--panel) }
 #invite {
   position:fixed; inset:0 440px 0 0; flex-direction:column; gap:2.6vh;
@@ -290,7 +295,7 @@ h2 span { color:var(--dim) }
 .up .flip { transform:none }
 .flip > * { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:16px; overflow:hidden }
 .face { background:var(--cream); color:var(--ink); display:flex; flex-direction:column; box-shadow:0 6px #120a29 }
-.face svg { width:100%; display:block }
+.face :is(svg,img,canvas) { width:100%; display:block }
 .face b { flex:1; display:grid; place-items:center; font:400 clamp(13px,1.5vw,24px)/1 var(--display) }
 .back { transform:rotateY(180deg); display:grid; place-items:center; font:400 clamp(40px,6vw,90px)/1 var(--display); color:#a786f5; background:#3a2179; box-shadow:inset 0 0 0 6px #5b38ab,0 6px #120a29 }
 .cards em { position:absolute; right:-10px; top:-16px; font:400 clamp(13px,1.4vw,20px)/1 var(--display); color:var(--cream); background:var(--red); padding:.5em .7em; border-radius:99px; transform:rotate(5deg) scale(0); transition:transform .3s .45s cubic-bezier(.3,1.7,.5,1); box-shadow:0 4px #7c2038 }
@@ -298,7 +303,7 @@ h2 span { color:var(--dim) }
 
 .track { list-style:none; margin:0; padding:0; display:flex; gap:10px }
 .track li { width:clamp(34px,5.4vh,52px); aspect-ratio:1; padding:7px; border-radius:50%; background:#2a1a5a; opacity:.5 }
-.track svg { width:100%; height:100%; display:block }
+.track :is(svg,img,canvas) { width:100%; height:100%; display:block }
 .track .done { opacity:1; background:#1f7a55 }
 .track .now { opacity:1; background:var(--yolk); animation:nudge 1s ease-in-out infinite alternate }
 @keyframes nudge { to { transform:translateY(-6px) } }
@@ -309,7 +314,7 @@ h2 span { color:var(--dim) }
 .rows .lead { background:#5d3aa8 }
 .rows .pos { font:400 1em/1 var(--display); color:var(--dim); text-align:center; font-style:normal }
 .rows .lead .pos { color:var(--yolk) }
-.rows svg { height:calc(var(--row) - 14px); width:auto; justify-self:center }
+.rows :is(svg,img,canvas) { height:calc(var(--row) - 14px); width:auto; justify-self:center }
 .rows b { font-weight:900; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .bar { height:46%; border-radius:99px; background:#ffffff14; overflow:hidden }
 .bar i { display:block; height:100%; min-width:0; border-radius:99px; background:var(--c); transition:width .12s linear }
@@ -320,14 +325,14 @@ h2 span { color:var(--dim) }
 .split aside.in { opacity:1; transform:rotate(1.5deg) }
 .split aside p { font:400 clamp(17px,2vw,26px)/1 var(--display); color:var(--cyan) }
 .split aside div { width:100%; border-radius:20px; overflow:hidden; box-shadow:0 7px #120a29 }
-.split aside svg { width:100%; display:block }
+.split aside :is(svg,img,canvas) { width:100%; display:block }
 .split aside b { font:400 clamp(20px,2.3vw,34px)/1 var(--display) }
 .split aside span { color:var(--dim) }
 .split aside em { font:400 clamp(16px,1.6vw,22px)/1 var(--display); color:var(--cream); background:var(--red); padding:.5em .8em; border-radius:99px; box-shadow:0 4px #7c2038 }
 #skip { position:fixed; right:18px; bottom:16px; min-height:46px; font-size:15px }
 
 #banner .art { width:min(38vh,46vw); margin:0 auto 18px; border-radius:20px; overflow:hidden; box-shadow:0 8px #120a29; transform:rotate(-2deg) }
-#banner .art svg { width:100%; display:block }
+#banner .art :is(svg,img,canvas) { width:100%; display:block }
 #banner em { display:block; width:fit-content; margin:0 auto 14px; font:400 clamp(16px,1.9vw,26px)/1 var(--display); letter-spacing:0; color:var(--ink); background:var(--cyan); padding:.5em .9em; border-radius:99px; -webkit-text-stroke:0; text-shadow:none }
 #banner em.final { background:var(--red); color:var(--cream) }
 #banner.intro { font-size:clamp(34px,min(5.4vw,9vh),84px) }

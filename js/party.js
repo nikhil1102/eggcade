@@ -67,7 +67,8 @@ export function showBoard(el, { rows, run, done }) {
   for (const r of rows) {
     const li = document.createElement('li');
     li.style.setProperty('--c', r.color); li.style.setProperty('--i', byOld.indexOf(r));
-    li.innerHTML = `<i class="pos"></i>${portrait(r.color)}<b></b><span class="bar"><i></i></span><strong></strong><em>${r.gain ? '+' + r.gain : '0'}</em>`;
+    li.innerHTML = `<i class="pos"></i><b></b><span class="bar"><i></i></span><strong></strong><em>${r.gain ? '+' + r.gain : '0'}</em>`;
+    li.querySelector('.pos').after(portrait(r.color));
     li.querySelector('b').textContent = r.name; // a player typed this: never as HTML
     list.append(li); state.rows.set(r, li);
   }

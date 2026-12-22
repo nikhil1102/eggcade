@@ -1,6 +1,7 @@
 import * as health from './connection-health.js';
 import { LOCAL, joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
+import { load } from './art3d.js';
 import { paintSprites, paintIcons } from './icons.js';
 import { setupCard } from './results.js';
 import { unlockAudio, sfx, isMuted, setMuted } from './audio.js';
@@ -501,6 +502,7 @@ stage.addEventListener('gesturestart', e => e.preventDefault());
 
 /* ---------- avatar + cooldown ring ---------- */
 const ag = ui.av.getContext('2d');
+load('shells'); load('crown'); // the same egg as on the big screen, and the winner's card
 let blink = 0;
 function loop(t) {
   const now = performance.now(), a = axes();

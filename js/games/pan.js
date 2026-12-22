@@ -28,7 +28,9 @@ export function nearest(p, list) {
 
 export const clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function drawPan(g, t, panR = R0, hot = false) {
+// The round arenas share one shape: the pan on the hob, a dustbin lid, a barbecue and a picnic plate.
+export function drawPan(g, t, panR = R0, hot = false, name = 'pan') {
+  if (name !== 'pan' && stage(g, name)) return;
   if (drawPan3d(g, t, panR, hot)) return;
   for (let i = 0; i < 28; i++) { // burner flames peeking under the pan
     const a = i / 28 * Math.PI * 2, f = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7);
@@ -70,7 +72,7 @@ function drawPan3d(g, t, panR, hot) {
   if (!hot) return true;
   const k = .75 + .25 * Math.sin(t / 120), hg = g.createRadialGradient(0, 0, Math.max(0, panR - 4), 0, 0, R0 + 8); // the metal glows from the rim in
   hg.addColorStop(0, `rgba(255,190,70,${.95 * k})`); hg.addColorStop(.18, `rgba(255,96,24,${.85 * k})`); hg.addColorStop(1, `rgba(214,24,30,${.8 * k})`);
-  g.fillStyle = hg; g.beginPath(); g.arc(0, 0, R0 + 8, 0, 7); g.arc(0, 0, panR, 0, 7, true); g.fill();
+  g.fillStyle = hg; g.beginPath(); g.arc(0, 0, R0 + 8, 0, Math.PI * 2); g.arc(0, 0, panR, Math.PI * 2, 0, true); g.fill(); // exact full turns, or a slice stays cold
   g.strokeStyle = '#ffe3a0'; g.lineWidth = 5; g.setLineDash([18, 14]); g.lineDashOffset = -t / 30; g.beginPath(); g.arc(0, 0, panR, 0, 7); g.stroke(); g.setLineDash([]);
   return true;
 }

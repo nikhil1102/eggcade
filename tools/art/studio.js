@@ -3,6 +3,8 @@
 import { COLORS, eggProfile } from '../../js/shared.js';
 import { TEAM_TINTS } from '../../js/games/pan.js';
 import * as T from '../../vendor/three.module.min.js';
+import * as C from './cast.js';
+const { place } = C;
 
 let gl = null, env = null;
 
@@ -82,13 +84,13 @@ const SETS = {
     const lathe = (pts, mat) => { const m = mesh(new T.LatheGeometry(pts, 160), mat); m.geometry.rotateX(Math.PI / 2); return m; };
     // non-stick floor with the fine turned rings of a real pan
     const rings = painted(R + 14, R + 14, g => {
-      const f = g.createRadialGradient(-110, -130, 20, 0, 0, R + 14); f.addColorStop(0, '#6a57b8'); f.addColorStop(.5, '#4a3b8c'); f.addColorStop(1, '#33286a'); g.fillStyle = f; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28);
+      const f = g.createRadialGradient(-110, -130, 20, 0, 0, R + 14); f.addColorStop(0, '#85879e'); f.addColorStop(.5, '#585a70'); f.addColorStop(1, '#3a3b4e'); g.fillStyle = f; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28);
       for (let r = 14; r < R; r += 7) { g.strokeStyle = r % 2 ? 'rgba(255,255,255,.05)' : 'rgba(10,4,40,.16)'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
       for (let i = 0; i < 1100; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * R; g.fillStyle = rnd() < .5 ? 'rgba(255,240,220,.16)' : 'rgba(10,4,40,.2)'; g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, .7 + rnd() * 1.1, 0, 7); g.fill(); }
       g.strokeStyle = 'rgba(255,214,130,.34)'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 118, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 106, 0, 7); g.stroke();
     });
     const floor = mesh(new T.CircleGeometry(R + 14, 128), phys({ map: rings, roughness: .5, envMapIntensity: .22, specularIntensity: .45 })); s.add(floor);
-    s.add(lathe([V(R + 6, 0), V(R + 16, 3), V(R + 25, 12), V(R + 32, 28), V(R + 36, 46), V(R + 38, 54)], phys({ color: 0x7a68cc, roughness: .42, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })));
+    s.add(lathe([V(R + 6, 0), V(R + 16, 3), V(R + 25, 12), V(R + 32, 28), V(R + 36, 46), V(R + 38, 54)], phys({ color: 0x5d5e74, roughness: .4, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })));
     const steel = phys({ color: 0xffca7a, metalness: .55, roughness: .3, clearcoat: .6, envMapIntensity: 1.6 });
     s.add(lathe([V(R + 37, 52), V(R + 38, 59), V(R + 43, 63), V(R + 49, 62), V(R + 52, 57), V(R + 51, 51), V(R + 46, 49)], steel)); // rolled rim
     s.add(lathe([V(R + 50, 53), V(R + 47, 24), V(R + 34, -14), V(R + 10, -34), V(0, -36)], phys({ color: 0xe8412f, roughness: .25, clearcoat: 1, clearcoatRoughness: .1, side: T.DoubleSide }))); // enamel
@@ -186,6 +188,112 @@ const SETS = {
     const e = [-690, -440, 690, 440];
     return [s, overhead(...e), ...box(e), 1.5];
   },
+
+  /* Three more round arenas. The floor is always z = 0 and the wall always starts at 430, so every game plays the same. */
+  lid() { // Rotten Egg: an upturned dustbin lid in the back alley
+    const s = newScene(820), R = 430, V = (r, z) => new T.Vector2(r, z); floorShadow(s, -40, .6);
+    const spin = (pts, m) => { const o = mesh(new T.LatheGeometry(pts, 160), m); o.geometry.rotateX(Math.PI / 2); s.add(o); return o; };
+    const press = g => { // pressed ribs, dents and scratches, as a height map
+      g.fillStyle = '#808080'; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28); g.filter = 'blur(2px)';
+      for (const r of [96, 250, 400]) { g.strokeStyle = '#d8d8d8'; g.lineWidth = 11; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.strokeStyle = '#4a4a4a'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, r + 9, 0, 7); g.stroke(); }
+      for (let i = 0; i < 16; i++) { g.save(); g.rotate(i / 16 * Math.PI * 2); g.strokeStyle = '#cfcfcf'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(122, 0); g.lineTo(226, 0); g.moveTo(278, 0); g.lineTo(374, 0); g.stroke(); g.restore(); } g.filter = 'none';
+      for (let i = 0; i < 70; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * R, l = 10 + rnd() * 50, b = rnd() * 7; g.strokeStyle = rnd() < .5 ? 'rgba(80,80,80,.3)' : 'rgba(180,180,180,.3)'; g.lineWidth = .7 + rnd(); g.beginPath(); g.moveTo(Math.cos(a) * d, Math.sin(a) * d); g.lineTo(Math.cos(a) * d + Math.cos(b) * l, Math.sin(a) * d + Math.sin(b) * l); g.stroke(); }
+    };
+    const skin = g => {
+      const f = g.createRadialGradient(-120, -140, 20, 0, 0, R + 14); f.addColorStop(0, '#c9d6dc'); f.addColorStop(.55, '#a0b0ba'); f.addColorStop(1, '#74848f'); g.fillStyle = f; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28);
+      for (let i = 0; i < 46; i++) { const a = rnd() * 7, d = R * (.35 + .65 * Math.sqrt(rnd())), r = 16 + rnd() * 60, x = Math.cos(a) * d, y = Math.sin(a) * d, q = g.createRadialGradient(x, y, 1, x, y, r), c = rnd() < .5 ? '150,84,40' : '64,92,60'; q.addColorStop(0, `rgba(${c},${.1 + rnd() * .22})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      for (const r of [96, 250, 400]) { g.strokeStyle = 'rgba(20,28,40,.22)'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r + 8, 0, 7); g.stroke(); }
+    };
+    const bump = painted(R + 14, R + 14, press); bump.colorSpace = T.NoColorSpace;
+    s.add(mesh(new T.CircleGeometry(R + 14, 128), phys({ map: painted(R + 14, R + 14, skin), bumpMap: bump, bumpScale: 7, metalness: .35, roughness: .42, envMapIntensity: .6 })));
+    const tin = phys({ color: 0x9fb0ba, metalness: .75, roughness: .32, envMapIntensity: 1.3, side: T.DoubleSide });
+    spin([V(R + 6, 0), V(R + 18, 4), V(R + 27, 16), V(R + 32, 34), V(R + 36, 44), V(R + 46, 48), V(R + 54, 44), V(R + 56, 34), V(R + 50, 30), V(R + 46, 20), V(R + 38, -22), V(0, -30)], tin);
+    for (const k of [-1, 1]) { const h = mesh(new T.TorusGeometry(52, 10, 20, 48, Math.PI), tin, k * (R + 48), 0, 14); h.rotation.z = -k * Math.PI / 2; s.add(h); for (const y of [-46, 46]) s.add(mesh(new T.SphereGeometry(13, 24, 16), tin, k * (R + 48), y, 24)); }
+    const goo = phys({ color: 0x8edb1f, roughness: .08, clearcoat: 1, clearcoatRoughness: .03, emissive: 0x1c3a00, emissiveIntensity: .4 }), blob = new T.SphereGeometry(1, 40, 28);
+    for (const [a, w, l] of [[-2.35, 1, 1], [-.42, .8, .8], [.95, 1.1, .9], [2.75, .75, .7]]) { // slime slung over the rim, running down the wall
+      const n = 140, m = 30, arc = .62 * w, pos = [], idx = [], end = u => Math.pow(Math.max(0, Math.sin(u * Math.PI)), .4), wall = r => 44 * Math.max(0, Math.min(1, (r - R - 6) / 32)) ** 1.4;
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+        const u = i / n, v = j / m, e = end(u), run = Math.abs(Math.sin(u * Math.PI * 3.5 + a)) ** 1.5 * (.6 + .4 * Math.sin(u * 9 + a * 3)), len = (24 + 24 * l + 46 * l * run) * e;
+        const r = R + 40 + 16 * e - v * (16 * e + len), b = a + (u - .5) * arc, fat = Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 2)) * e * (13 + 11 * run * v + 3 * Math.sin(u * 23 + v * 5));
+        pos.push(Math.cos(b) * r, -Math.sin(b) * r, wall(r) + fat); if (i < n && j < m) { const q = i * (m + 1) + j; idx.push(q, q + m + 1, q + 1, q + 1, q + m + 1, q + m + 2); }
+      }
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); goo.side = T.DoubleSide; s.add(mesh(geo, goo));
+      for (const [k, d, z] of [[.05, 58, .3], [-.13, 74, .2], [.17, 86, .13]]) { const m = mesh(blob, goo, Math.cos(a + k * w) * (R - d), Math.sin(a + k * w) * (R - d), 0); m.scale.set(46 * z, 52 * z, 7); m.rotation.z = -a; s.add(m); }
+    }
+    const e = [-590, -560, 590, 560]; return [s, overhead(...e, 2100, 260), ...box(e), 1.5];
+  },
+  grill() { // Hot Pepper: a kettle barbecue with live coals under the bars
+    const s = newScene(820), R = 430, V = (r, z) => new T.Vector2(r, z); floorShadow(s, -70, .6); s.children[0].intensity = 2.2;
+    const spin = (pts, m) => { const o = mesh(new T.LatheGeometry(pts, 160), m); o.geometry.rotateX(Math.PI / 2); s.add(o); return o; };
+    const ember = painted(R + 14, R + 14, g => { g.fillStyle = '#5a0f04'; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 260; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * R, r = 18 + rnd() * 46, x = Math.cos(a) * d, y = Math.sin(a) * d, q = g.createRadialGradient(x, y, 1, x, y, r), k = .15 + rnd() * .32; q.addColorStop(0, `rgba(255,${110 + rnd() * 90 | 0},20,${k})`); q.addColorStop(1, 'rgba(255,50,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } });
+    const bed = new T.Mesh(new T.CircleGeometry(R + 10, 96), new T.MeshBasicMaterial({ map: ember })); bed.position.z = -62; s.add(bed);
+    const n = 520, coals = new T.InstancedMesh(C.coal(), phys({ color: 0xffffff, roughness: .95, emissive: 0x4a1002, emissiveIntensity: .55 }), n), M = new T.Object3D(), K = new T.Color();
+    for (let i = 0; i < n; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / n) * (R - 10), z = 17 + rnd() * 10; M.position.set(Math.cos(a) * d + rnd() * 10, Math.sin(a) * d + rnd() * 10, -52 + rnd() * 6); M.scale.set(z, z * (.7 + rnd() * .3), 13); M.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); M.updateMatrix(); coals.setMatrixAt(i, M.matrix); coals.setColorAt(i, K.setScalar(.03 + rnd() * .08)); }
+    coals.castShadow = coals.receiveShadow = true; s.add(coals);
+    const iron = phys({ color: 0x6b6976, roughness: .42, metalness: .45, clearcoat: .4, envMapIntensity: 1 });
+    for (let y = -R + 12; y < R; y += 31) { const w = Math.sqrt(R * R - y * y) * 2 + 16, b = mesh(new T.CapsuleGeometry(11, w, 6, 20), iron, 0, y, -11); b.rotation.z = Math.PI / 2; b.receiveShadow = false; s.add(b); }
+    for (const x of [-210, 210]) { const w = Math.sqrt(R * R - x * x) * 2, b = mesh(new T.CapsuleGeometry(7, w, 6, 16), iron, x, 0, -24); s.add(b); }
+    s.add(mesh(new T.TorusGeometry(R + 6, 9, 20, 160), iron, 0, 0, -6));
+    const enamel = phys({ color: 0xc9231a, roughness: .2, clearcoat: 1, clearcoatRoughness: .06, side: T.DoubleSide }), dark = phys({ color: 0x241c26, roughness: .6, side: T.DoubleSide, emissive: 0x3a0c02 });
+    spin([V(R + 12, -70), V(R + 22, -20), V(R + 30, 30), V(R + 34, 44)], dark); spin([V(R + 34, 44), V(R + 40, 50), V(R + 50, 48), V(R + 54, 40), V(R + 50, 0), V(R + 30, -50), V(R - 20, -68)], enamel);
+    const wood = phys({ color: 0x9a5a2c, roughness: .5, clearcoat: .5 }), steel = phys({ color: 0xd8dce6, metalness: 1, roughness: .22 });
+    for (const k of [-1, 1]) { const h = mesh(new T.CapsuleGeometry(14, 120, 12, 28), wood, k * (R + 98), 0, 30); s.add(h); for (const y of [-52, 52]) { const r = mesh(new T.CylinderGeometry(6.5, 6.5, 60, 20), steel, k * (R + 72), y, 30); r.rotation.z = Math.PI / 2; s.add(r); } }
+    const e = [-590, -560, 590, 560]; return [s, overhead(...e, 2100, 260), ...box(e), 1.5];
+  },
+  plate() { // Crumb Grab: the picnic plate
+    const s = newScene(820), R = 430, V = (r, z) => new T.Vector2(r, z); floorShadow(s, -34, .55); s.children[0].intensity = 2.9; s.children[2].intensity = .3;
+    const china = c => phys({ color: c, roughness: .16, clearcoat: 1, clearcoatRoughness: .04, side: T.DoubleSide, envMapIntensity: .8 });
+    const glaze = g => {
+      const f = g.createRadialGradient(-120, -140, 30, 0, 0, R + 14); f.addColorStop(0, '#fffaf0'); f.addColorStop(.7, '#f6eee0'); f.addColorStop(1, '#dfd2bd'); g.fillStyle = f; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28);
+      g.strokeStyle = 'rgba(58,110,200,.55)'; g.lineWidth = 5; for (const r of [408, 396]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.lineWidth = 2; }
+      for (let i = 0; i < 28; i++) { g.save(); g.rotate(i / 28 * Math.PI * 2); g.translate(370, 0); g.fillStyle = 'rgba(58,110,200,.5)'; for (const k of [-1, 1]) { g.beginPath(); g.ellipse(0, k * 11, 13, 5, k * .7, 0, 7); g.fill(); } g.beginPath(); g.arc(14, 0, 4.5, 0, 7); g.fill(); g.restore(); }
+      g.strokeStyle = 'rgba(58,110,200,.22)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 118, 0, 7); g.stroke();
+      for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * Math.PI * 2); g.fillStyle = 'rgba(58,110,200,.16)'; g.beginPath(); g.ellipse(58, 0, 40, 12, 0, 0, 7); g.fill(); g.restore(); }
+    };
+    const floor = mesh(new T.CircleGeometry(R + 14, 128), phys({ map: painted(R + 14, R + 14, glaze), roughness: .24, clearcoat: .8, clearcoatRoughness: .1, envMapIntensity: .3, specularIntensity: .5 })); s.add(floor);
+    const spin = (pts, c) => { const o = mesh(new T.LatheGeometry(pts, 160), china(c)); o.geometry.rotateX(Math.PI / 2); s.add(o); };
+    spin([V(R + 6, 0), V(R + 18, 4), V(R + 28, 14), V(R + 36, 26)], 0xf2e8d6); spin([V(R + 36, 26), V(R + 50, 36)], 0x2f6fd8); spin([V(R + 50, 36), V(R + 66, 43)], 0xf6eddc); spin([V(R + 66, 43), V(R + 72, 44), V(R + 75, 40), V(R + 70, 33), V(R + 30, 2), V(R - 40, -26), V(0, -30)], 0x2f6fd8);
+    const e = [-560, -550, 560, 550]; return [s, overhead(...e, 2100, 260), ...box(e), 1.5];
+  },
+  /* What the arenas stand on, shot like a photo with the background out of focus. Drawn to fill any screen. */
+  'bg-stove'() {
+    const s = tableScene(['#3b3566', '#352f5e', '#403a6e', '#322c58'], '#120c2c'), add = (o, ...a) => (s.add(place(o, ...a)), o);
+    const hob = slab(860, 600, 50, 14, 10, phys({ color: 0x2b2745, roughness: .3, clearcoat: 0, envMapIntensity: .12, specularIntensity: .4 })); hob.position.set(0, 20, -20); s.add(hob);
+    const edge = slab(872, 612, 60, 8, 6, phys({ color: 0xcfd3e2, metalness: 1, roughness: .25 }), [856, 596, 48]); edge.position.set(0, 20, -8); s.add(edge);
+    for (const [x, y] of [[-740, -330], [740, -330], [-740, 330], [740, 360]]) for (const r of [120, 92, 60]) s.add(mesh(new T.TorusGeometry(r, 5, 12, 80), phys({ color: 0x5a5672, metalness: .7, roughness: .4 }), x, y, 8));
+    add(C.tomato(74), -845, -440, 60, 1, 20); add(C.tomato(60), -720, -478, 50, 1, 80); add(C.leaf(), -610, -480, 26, 1.3, 30); add(C.spoon(), 790, -60, 40, 1, 78); add(C.lemon(), 850, 440, 50, 1.1, 30); add(C.leaf(), 720, 490, 24, 1.2, -20); add(C.chilli(), -850, 200, 40, 1.4, 40);
+    return shot(s);
+  },
+  'bg-table'() {
+    const s = tableScene(['#413a78', '#39336c', '#474084', '#352f64'], '#130c30'), add = (o, ...a) => s.add(place(o, ...a));
+    add(C.carton([0xff5a4e, 0xffc21a, 0x3b8cff, 0xff74c4, 0, 0x2fc66a]), -800, -390, 30, 1.05, -14); add(C.tomato(86), 830, -410, 70, 1, 0); add(C.tomato(66), 690, -480, 54, 1, 50); add(C.leaf(), 760, -300, 26, 1.4, 60); add(C.leaf(0x58c04f), 890, -260, 26, 1.2, 110);
+    add(C.lemon(), -860, 330, 50, 1.2, -30); add(C.lemon(), -760, 470, 46, 1, 60); add(C.spoon(), 820, 330, 40, 1.15, 118); add(C.cookie(80), 560, 510, 26, 1, 0);
+    return shot(s);
+  },
+  'bg-alley'() { // wet cobbles behind the restaurant
+    const s = newScene(1100); s.children[0].intensity = 1.5; const base = mesh(new T.PlaneGeometry(2400, 1600), phys({ color: 0x14121f, roughness: .3, clearcoat: .6 }), 0, 0, -34); s.add(base);
+    const stone = slab(56, 40, 16, 14, 11, null).geometry, n = 23 * 18, im = new T.InstancedMesh(stone, phys({ color: 0xffffff, roughness: .34, clearcoat: .8, clearcoatRoughness: .25 }), n), M = new T.Object3D(), K = new T.Color(); let i = 0;
+    for (let y = 0; y < 18; y++) for (let x = 0; x < 23; x++) { M.position.set((x - 11 + (y % 2) / 2) * 116 + rnd() * 5, (y - 8.5) * 84 + rnd() * 5, -44 + rnd() * 7); M.rotation.set((rnd() - .5) * .12, (rnd() - .5) * .12, (rnd() - .5) * .06); M.updateMatrix(); im.setMatrixAt(i, M.matrix); im.setColorAt(i++, K.setHSL(.68 + rnd() * .08, .22, .13 + rnd() * .08)); } im.castShadow = im.receiveShadow = true; s.add(im);
+    const add = (o, ...a) => s.add(place(o, ...a)), tin = phys({ color: 0xc3cad8, metalness: .9, roughness: .25 });
+    for (const [x, y, a, c] of [[-820, -360, .5, 0xe8412f], [840, 350, -.7, 0x2f7bff]]) { const g = new T.Group(); g.add(mesh(new T.CylinderGeometry(58, 58, 150, 48), phys({ color: c, roughness: .35, clearcoat: .6 }))); for (const k of [-1, 1]) g.add(mesh(new T.CylinderGeometry(60, 60, 10, 48), tin, 0, k * 76, 0)); g.position.set(x, -y, 40); g.rotation.z = a; s.add(g); }
+    add(C.carton([0, 0xfff0d8, 0, 0, 0, 0x9bd12e]), -810, 400, 0, .82, 24); add(C.tomato(58), 790, -420, 10, 1, 40); add(C.lemon(0xb9c23a), 880, -330, 6, .8, 50);
+    add(C.leaf(0x6f9a35), -640, 470, 10, 1.3, 40); add(C.leaf(0x8a7a30), 640, -470, 10, 1.2, -30); const slime = mesh(new T.SphereGeometry(1, 48, 32), phys({ color: 0x8edb1f, roughness: .06, clearcoat: 1, emissive: 0x2c5200 }), 700, 480, -26); slime.scale.set(150, 60, 14); s.add(slime);
+    const lamp = new T.PointLight(0x9dff4a, 900000, 0, 2); lamp.position.set(-900, 300, 420); s.add(lamp); const pink = new T.PointLight(0xff5fc8, 700000, 0, 2); pink.position.set(950, -250, 420); s.add(pink);
+    return shot(s, 5);
+  },
+  'bg-deck'() { // a wooden deck at dusk
+    const s = tableScene(['#5a3a2e', '#4e3128', '#644234', '#472b24'], '#1c0c0a', 9), add = (o, ...a) => s.add(place(o, ...a)); s.children[0].intensity = 1.6;
+    add(C.chilli(), -850, -380, 40, 1.9, 35); add(C.chilli(), -730, -440, 40, 1.6, 80); add(C.chilli(), 850, 380, 40, 1.9, -140); add(C.chilli(), 740, 450, 40, 1.5, -80); add(C.lemon(0x9ed62e), 850, -400, 46, 1.05, 20); add(C.lemon(0x9ed62e), 730, -470, 42, .9, -40); add(C.leaf(), -640, -490, 20, 1.2, 10); add(C.spoon(), -830, 330, 40, 1.1, 60);
+    const heat = new T.PointLight(0xff6a20, 2600000, 0, 2); heat.position.set(0, 0, 500); s.add(heat); return shot(s);
+  },
+  'bg-picnic'() { // gingham on the grass
+    const s = newScene(1100); s.children[0].intensity = 2.3; const W = 1150, H = 760;
+    const cloth = painted(W, H, g => { g.fillStyle = '#fff3e6'; g.fillRect(-W, -H, W * 2, H * 2); g.fillStyle = 'rgba(226,40,58,.62)'; for (let x = -W; x < W; x += 120) g.fillRect(x, -H, 60, H * 2); for (let y = -H; y < H; y += 120) g.fillRect(-W, y, W * 2, 60); g.globalAlpha = .12; g.strokeStyle = '#7a1420'; for (let x = -W; x < W; x += 4) { g.beginPath(); g.moveTo(x, -H); g.lineTo(x, H); g.stroke(); } }, 1);
+    const geo = new T.PlaneGeometry(W * 2, H * 2, 140, 90), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = Math.min(1, Math.max(0, (Math.hypot(x, y) - 480) / 250)); p.setZ(i, k * (11 * Math.sin(x / 95 + y / 210) + 9 * Math.sin(y / 80 - x / 260))); } geo.computeVertexNormals();
+    const m = mesh(geo, phys({ map: cloth, roughness: .9 }), 0, 0, -30); s.add(m); const add = (o, ...a) => s.add(place(o, ...a));
+    add(C.cookie(96), -830, -390, 26, 1, 10); add(C.cookie(84), -690, -470, 40, 1, 60, 12); add(C.lemon(), 840, -400, 46, 1.15, 25); add(C.lemon(), 720, -470, 42, 1, -30); add(C.tomato(80), 850, 390, 60, 1); add(C.leaf(), 730, 460, 16, 1.3, 20); add(C.cookie(78), -840, 380, 22, 1, 90); add(C.spoon(), -720, 440, 24, .9, 20);
+    return shot(s, 5);
+  },
   /* ---------- the cast and the props ---------- */
   async chefman() { // a full turn from his back to his glare, 13 views
     const s = newScene(420), who = new T.Group(); s.add(who);
@@ -209,15 +317,8 @@ const SETS = {
     for (let i = 0; i < 13; i++) { who.rotation.y = Math.PI - i / 12 * (Math.PI + .38); out.push(shoot(s, front(...e), ...box(e), 1.6)); if (i % 4 === 3) await breathe(); }
     strike(s); return out;
   },
-  tomato() {
-    return turntable(16, 40, (g) => {
-      const pts = []; const geo = new T.SphereGeometry(20, 64, 40), p = geo.attributes.position; // five soft lobes
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), q = Math.hypot(x, y) / 20, k = 1 + .05 * Math.cos(a * 5) * q; p.setXYZ(i, x * k, y * k, z * .84 - (z > 0 ? 5 * Math.exp(-q * q * 9) : 0)); } geo.computeVertexNormals();
-      g.add(mesh(geo, phys({ color: 0xff2f25, roughness: .2, clearcoat: 1, clearcoatRoughness: .05 })));
-      for (let i = 0; i < 5; i++) { const l = mesh(new T.SphereGeometry(1, 20, 12), phys({ color: 0x3fc04a, roughness: .5 })); l.scale.set(9, 2.8, 1.5); const a = i / 5 * Math.PI * 2; l.position.set(Math.cos(a) * 8, Math.sin(a) * 8, 14.5); l.rotation.z = a; g.add(l); }
-      const st = mesh(new T.CylinderGeometry(1.8, 2.4, 9, 12), phys({ color: 0x2d8f38 })); st.rotation.x = 1.35; st.position.z = 17; g.add(st); void pts;
-    });
-  },
+  tomato() { return turntable(16, 40, g => g.add(C.tomato(20, .66))); },
+  chilli() { const s = newScene(160), e = [-60, -90, 60, 70]; s.children[0].shadow.normalBias = .3; s.add(C.chilli()); const out = [shoot(s, front(...e), ...box(e), 2.4)]; strike(s); return out; },
   butterpat() {
     return turntable(48, 56, g => {
       const b = slab(29, 23, 8, 14, 6, phys({ color: 0xffd84a, roughness: .28, clearcoat: .8, clearcoatRoughness: .2 })); b.position.z = -12; g.add(b);
@@ -226,8 +327,7 @@ const SETS = {
   },
   racket() { // a tiny frying pan, seen face on
     const s = newScene(80), g = new T.Group(); s.add(g); s.children[0].shadow.normalBias = .15;
-    const V = (r, z) => new T.Vector2(r, z), dark = phys({ color: 0x7584a8, roughness: .55, envMapIntensity: .35 });
-    const bowl = mesh(new T.LatheGeometry([V(0, 0), V(16, 0), V(19, 2), V(21, 7), V(22.5, 7), V(21, 0), V(17, -4), V(0, -4)], 64), dark); bowl.geometry.rotateX(Math.PI / 2); bowl.position.y = 16; g.add(bowl);
+    const pan = C.skillet(18.5); pan.children[3].visible = pan.children[4].visible = false; pan.children[0].material.color.set(0x8b90ac); pan.children[0].material.roughness = .3; pan.position.y = 16; g.add(pan);
     const h = slab(4.6, 14, 4, 3, 2, phys({ color: 0xffb648, roughness: .35, clearcoat: 1 })); h.position.y = -19; g.add(h);
     const e = [-30, -46, 30, 40], out = [shoot(s, front(...e), ...box(e), 3)]; strike(s); return out;
   },
@@ -236,6 +336,54 @@ const SETS = {
     const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 7.5 : 14.5; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
     const m = mesh(new T.ExtrudeGeometry(s, { depth: 3, bevelEnabled: true, bevelSize: 3, bevelThickness: 3.4, bevelSegments: 5 }), phys({ color: 0xffc21a, metalness: .85, roughness: .18, clearcoat: 1 })); g.add(m); }); },
 };
+// Eggs that left the pan too soon end up like this: one per shell colour would be too much, so the yolk is for everyone.
+SETS.fried = () => {
+  const s = newScene(160), e = [-80, -72, 80, 72], white = new T.Shape(), n = 40; s.children[0].shadow.normalBias = .4;
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, r = 54 + 7 * Math.sin(a * 3 + 1) + 5 * Math.sin(a * 5) + 3 * Math.sin(a * 8 + 2); i ? white.lineTo(Math.cos(a) * r, Math.sin(a) * r * .86) : white.moveTo(Math.cos(a) * r, Math.sin(a) * r * .86); }
+  const w = new T.ExtrudeGeometry(white, { depth: .5, bevelEnabled: true, bevelSize: 7, bevelThickness: 5, bevelSegments: 8 }); s.add(mesh(w, phys({ color: 0xfffaf0, roughness: .22, clearcoat: 1, clearcoatRoughness: .08 })));
+  const y = mesh(new T.SphereGeometry(1, 48, 32), phys({ color: 0xffa90a, roughness: .12, clearcoat: 1, clearcoatRoughness: .03 }), -3, 0, 5); y.scale.set(24, 24, 15); s.add(y);
+  const out = [shoot(s, front(...e), ...box(e), 2.4)]; strike(s); return out;
+};
+SETS.crown = () => { const s = newScene(160), e = [-64, -56, 64, 40]; s.children[0].shadow.normalBias = .3; warm(s); s.add(C.crown()); const out = [shoot(s, front(...e), ...box(e), 3)]; strike(s); return out; };
+
+/* ---------- photographs of the table ---------- */
+function tableScene(base, dark, planks = 7) {
+  const s = newScene(1100); s.children[0].intensity = 1.9;
+  s.add(top(1200, 800, 4, painted(1200, 800, g => woodGrain(g, 1200, 800, base, dark, planks), 1), -30, { roughness: .42, clearcoat: .5 })); return s;
+}
+function shot(s, soft = 3.2) { const e = [-960, -540, 960, 540]; return [s, overhead(...e, 2100, 300), ...box(e), .84, soft]; } // the last number is how far out of focus it is
+
+/* ---------- covers and the home page ---------- */
+const PX = 3, warm = s => { s.children[0].intensity = 2.5; s.children[2].intensity = .2; s.add(new T.HemisphereLight(0xffffff, 0xffb9a0, 1.35)); }; // soft light from everywhere, so every colour stays bright
+function coverScene(a, b, build) {
+  const s = newScene(230); s.children[0].shadow.normalBias = .5; s.children[0].shadow.radius = 7; s.children[0].position.set(-500, 700, 1000); warm(s);
+  const rays = painted(190, 120, g => { g.fillStyle = b; g.fillRect(-190, -120, 380, 240); g.fillStyle = a; for (let i = 0; i < 16; i++) { g.save(); g.rotate(i * Math.PI / 8 + .2); g.beginPath(); g.moveTo(0, 0); g.lineTo(-24, -330); g.lineTo(24, -330); g.fill(); g.restore(); } const v = g.createRadialGradient(0, 0, 10, 0, 0, 190); v.addColorStop(0, 'rgba(255,255,255,.42)'); v.addColorStop(.5, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(20,0,60,.3)'); g.fillStyle = v; g.fillRect(-190, -120, 380, 240); }, 3);
+  const wall = mesh(new T.PlaneGeometry(380, 240), new T.MeshStandardMaterial({ map: rays, roughness: .9, envMapIntensity: .5 }), 0, 0, -70); s.add(wall);
+  build((o, x, y, k = 1, turn = 0, tip = 0, z = 0, yaw = 0) => { s.add(place(o, x - 150, y - 90, z, k, turn, tip, yaw)); return o; });
+  const e = [-150, -90, 150, 90]; return [s, front(...e), ...box(e), PX];
+}
+const COVERS = {
+  shuffle: ['#c79bff', '#6f3ad6', add => { add(C.egg('#ffc21a', 'wink'), 118, 98, .66, -8); add(C.die(), 226, 118, .62, 14, 24, 20, -30); add(C.die(), 48, 134, .42, -20, 20, 0, 34); add(C.bolt(), 236, 44, .5, 16); }],
+  party: ['#ffb3dc', '#f0307c', add => { add(C.egg('#3b8cff', 'happy'), 70, 122, .5, -14); add(C.egg('#2fc66a', 'wink'), 230, 122, .5, 14); add(C.egg('#ffc21a', 'win'), 150, 122, .6, 0, 0, 50); add(C.crown(), 150, 48, .64, -5, 0, 60); add(C.star(), 40, 40, .5, -14); add(C.star(), 258, 42, .5, 16); }],
+  rumble: ['#ff9a5c', '#e0312f', add => { add(C.skillet(108), 132, 146, 1, -5, -62, 40); add(C.egg('#ffc21a', 'fierce', { band: 1 }), 100, 80, .53, -20, 0, 130); add(C.egg('#ff74c4', 'shock'), 206, 62, .44, 24, 0, 110); add(C.bolt(), 154, 34, .42, 10, 0, 60); }],
+  tennis: ['#8be36b', '#1f9e5a', add => { add(C.egg('#ff5a4e', 'fierce', { band: 1 }), 108, 98, .68, -8); add(C.skillet(36), 196, 104, 1, -52, -16, 60); add(C.tomato(32), 246, 50, 1, 16, 20, 60); add(C.star(), 40, 40, .42, -18); }],
+  rotten: ['#d6f06a', '#6d8f1c', add => { add(C.egg('#9bd12e', 'cool', { shades: 1 }), 150, 100, .74, 10); const goo = phys({ color: 0x7ec81a, roughness: .06, clearcoat: 1, emissive: 0x1e3a00 }); for (const [x, w, h] of [[14, 34, 40], [58, 26, 22], [100, 24, 14], [205, 26, 16], [248, 26, 34], [288, 34, 52]]) { const g = new T.Group(), b = mesh(new T.SphereGeometry(1, 32, 24), goo); b.scale.set(w, h, 20); g.add(b); const d = mesh(new T.SphereGeometry(1, 32, 24), goo, 0, h * .9, 4); d.scale.set(w * .3, h * .55, 9); g.add(d); add(g, x, 0, 1, 0, 0, 0); } }],
+  chef: ['#ffd76a', '#f07a1c', add => { add(C.egg('#fff0d8', 'fierce', { hat: 1 }), 146, 128, .66, 5); add(C.spoon(), 236, 104, .36, 116, 0, 30); add(C.tomato(20), 50, 138, 1, 0, 20, 20); add(C.bolt(), 66, 52, .5, -12); }],
+  curling: ['#a8ecff', '#2a86e8', add => { add(C.plateTarget(), 212, 92, 1.02, 0, 16, -10, 22); add(C.egg('#ff74c4', 'happy'), 104, 104, .58, -20, 0, 50); }],
+  butter: ['#7fe3d0', '#12857f', add => { add(C.egg('#3b8cff', 'cool', { shades: 1 }), 96, 96, .64, -9); add(C.butterBlock(), 212, 112, .74, -6, 26, 20, -28); add(C.star(), 262, 38, .42, 14); }],
+  pepper: ['#ff9a4a', '#b81a3c', add => { add(C.egg('#ffc21a', 'shock'), 112, 102, .68, 10); add(C.chilli(), 224, 98, 1.02, -14, 0, 40); add(C.chilli(), 40, 48, .5, -40, 0, 0); }],
+  crumbs: ['#ffd0e4', '#d8457f', add => { add(C.egg('#ff8a2a', 'win'), 150, 98, .7, -7); add(C.cookie(34), 52, 108, 1, 20, -14, 40, 24); add(C.cookie(28), 246, 70, 1, -14, 12, 30, -24); add(C.cookie(19), 230, 144, 1, 0, 20, 60, -10); }],
+};
+for (const [id, a] of Object.entries(COVERS)) SETS['cover-' + id] = () => coverScene(...a);
+const HERO = { // four layers with one frame, so the eggs can still be tossed on the page
+  pan: s => { s.add(place(C.skillet(194), -56, 146, -40, 1, -6, -66)); const g = new T.Shape(), k = 11; for (let i = 0; i < k * 2; i++) { const a = i / (k * 2) * Math.PI * 2 + .16, r = i % 2 ? 170 : 300 + 44 * Math.sin(i * 2.7), x = Math.cos(a) * r * 1.12, y = Math.sin(a) * r * .8 + 30; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath();
+    const m = mesh(new T.ExtrudeGeometry(g, { depth: 14, bevelEnabled: true, bevelSize: 8, bevelThickness: 8, bevelSegments: 5 }), phys({ color: 0x7a3cf0, roughness: .3, clearcoat: 1, clearcoatRoughness: .1 }), 0, 0, -420); s.add(m);
+    for (const [o, x, y, k2, t] of [[C.star(), -232, -160, .95, -15], [C.star(), 236, 60, .7, 15], [C.star(), -290, 120, .7, 13], [C.bolt(), 306, -72, 1, 24], [C.tomato(26), 214, 206, 1, 20], [C.chilli(), -300, -20, .62, -40]]) s.add(place(o, x, y, 40, k2, t)); },
+  left: s => s.add(place(C.egg('#22c8f0', 'shock', { arms: [[-124, -40, -30], [122, 6, 40]], feet: [[-52, 120, .3], [46, 126, -.2]] }), -190, 6, 20, .78, -20)),
+  right: s => s.add(place(C.egg('#ff74c4', 'wink', { arms: [[-122, 10, -40], [122, -56, 24]], feet: [[-50, 124, .3], [50, 118, -.3]] }), 158, -30, 10, .8, 20)),
+  lead: s => s.add(place(C.egg('#ffc21a', 'happy', { band: 1, arms: [[-138, -20, -40, 1.1], [136, -70, 20, 1.1]], feet: [[-56, 118, .3], [54, 122, -.2]] }), -26, -82, 80, 1.14, -8)),
+};
+for (const [id, build] of Object.entries(HERO)) SETS['hero-' + id] = () => { const s = newScene(420); s.children[0].shadow.normalBias = .6; warm(s); build(s); const e = [-380, -275, 380, 275]; return [s, front(...e), ...box(e), 2]; };
 const box = e => [e[0], e[1], e[2] - e[0], e[3] - e[1]];
 async function turntable(frames, half, build) { // light stays put while the prop turns, so highlights never spin with it
   const s = newScene(half * 2), g = new T.Group(); s.add(g); build(g); s.children[0].shadow.normalBias = .15;
@@ -262,9 +410,15 @@ export const names = [...Object.keys(SETS), 'shells'];
 // Every picture is a strip of equal frames: { src, n, x, y, w, h } with x..h in game units.
 export async function bake(name) {
   let made = name === 'shells' ? await shells(colors) : await SETS[name](), frames;
-  if (made[0]?.isScene) { const [s, cam, ...rest] = made; frames = [shoot(s, cam, ...rest)]; }
+  if (made[0]?.isScene) {
+    const [s, cam, x, y, w, h, px, soft] = made; frames = [shoot(s, cam, x, y, w, h, px)];
+    if (soft) { // depth of field, and darker corners so the arena stays the brightest thing in the room
+      const f = frames[0], cv = canvas(f.cv.width, f.cv.height), g = cv.getContext('2d'); g.filter = `blur(${soft}px)`; g.drawImage(f.cv, -8, -8, cv.width + 16, cv.height + 16); g.filter = 'none';
+      const v = g.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * .2, cv.width / 2, cv.height / 2, cv.width * .62); v.addColorStop(0, `rgba(10,4,30,${soft > 4 ? .3 : .1})`); v.addColorStop(1, `rgba(10,4,30,${soft > 4 ? .72 : .58})`); g.fillStyle = v; g.fillRect(0, 0, cv.width, cv.height); f.cv = cv;
+    }
+  }
   else frames = made instanceof Map ? [...made.values()] : made;
   const f = frames[0], strip = canvas(f.cv.width * frames.length, f.cv.height), g = strip.getContext('2d');
   frames.forEach((a, i) => g.drawImage(a.cv, i * f.cv.width, 0));
-  const { x, y, w, h } = f; return { src: strip.toDataURL('image/webp', .92), n: frames.length, x, y, w, h, ...(name === 'shells' && { colors }) };
+  const { x, y, w, h } = f; return { src: strip.toDataURL('image/webp', name.startsWith('bg-') ? .82 : .92), n: frames.length, x, y, w, h, ...(name === 'shells' && { colors }) };
 }

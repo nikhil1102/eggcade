@@ -10,7 +10,8 @@ export default {
   id: 'crumbs', name: 'Crumb Grab', controls: 'roll',
   blurb: 'Grab the most crumbs in 45 seconds. Bump the others to make them spill. Golden crumbs are worth 5.',
   tip: 'Roll over crumbs · bump to make them spill',
-  view: { w: R0 + 90, h: R0 + 90 },
+  table: 'bg-picnic',
+  view: { w: R0 + 110, h: R0 + 78 },
   setup(c, list) {
     ringPlace(list); list.forEach(p => { p.crumbs = 0; });
     const G = { crumbs: [], spawn: 0, gold: 7, time: TIME };
@@ -30,7 +31,7 @@ export default {
       const d = Math.hypot(k.x, k.y); if (d > R0 - 20) { k.x *= (R0 - 20) / d; k.y *= (R0 - 20) / d; }
       if (k.wait > 0) continue;
       for (const p of eggs) {
-        if (Math.hypot(p.x - k.x, p.y - k.y) > c.EGG_R + (k.v > 1 ? 16 : 10)) continue;
+        if (Math.hypot(p.x - k.x, p.y - k.y) > c.EGG_R + (k.v > 1 ? 20 : 14)) continue;
         p.crumbs += k.v; G.crumbs.splice(i, 1);
         if (k.v > 1) { c.sfx.join(); for (let s = 0; s < 10; s++) c.puff(k.x, k.y, '#ffc21a', 200); } else c.sfx.pick();
         break;
@@ -58,12 +59,12 @@ export default {
   nobody: 'Nobody grabbed a crumb!',
   hud(c) { return clock(c.G.time); },
   draw(c, g, t) {
-    drawPan(g, t);
+    drawPan(g, t, R0, false, 'plate');
     for (const k of c.G.crumbs) {
-      const gold = k.v > 1, r = gold ? 13 + Math.sin(t / 150 + k.seed) * 2 : 7;
+      const gold = k.v > 1, r = gold ? 18 + Math.sin(t / 150 + k.seed) * 2 : 11; // big enough to spot from the sofa
       g.fillStyle = 'rgba(8,3,26,.32)'; g.beginPath(); g.ellipse(k.x + 2, k.y + r * .7, r, r * .4, 0, 0, 7); g.fill();
-      if (gold) { g.fillStyle = 'rgba(255,194,26,.25)'; g.beginPath(); g.arc(k.x, k.y, r + 10, 0, 7); g.fill(); }
-      if (prop(g, gold ? 'gold' : 'crumb', k.x, k.y - (gold ? 4 : 0), gold ? r / 13 : 1, gold ? t / 90 : k.seed * 1.3)) continue;
+      if (gold) { g.fillStyle = 'rgba(255,194,26,.25)'; g.beginPath(); g.arc(k.x, k.y, r + 12, 0, 7); g.fill(); }
+      if (prop(g, gold ? 'gold' : 'crumb', k.x, k.y - (gold ? 4 : 0), gold ? r / 13 : 1.6, gold ? t / 90 : k.seed * 1.3)) continue;
       g.fillStyle = gold ? '#ffc21a' : '#e0a85a'; g.strokeStyle = gold ? '#fff6e6' : '#8a5a20'; g.lineWidth = gold ? 3 : 2;
       g.beginPath(); g.ellipse(k.x, k.y, r, r * 0.85, k.seed, 0, 7); g.fill(); g.stroke();
     }

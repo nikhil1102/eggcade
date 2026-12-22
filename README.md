@@ -6,7 +6,7 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 
 **[Play it now](https://nikhil1102.github.io/eggcade/)** on the biggest screen you have.
 
-![Eggcade in play with one player's phone beside the big screen: friends join the lobby, Party Mode deals five games, then Pan Rumble, Tomato Tennis, Chef's Looking, Butter Ball and the scoreboard](docs/screenshots/demo.webp)
+![Eggcade in play with one player's phone beside the big screen: friends join the lobby, Party Mode deals five games, then Pan Rumble, Tomato Tennis, Hot Pepper, Crumb Grab and the scoreboard](docs/screenshots/demo.webp)
 
 **Playing alone?** Open any game cover and select **Practice with bots**. All eight games work on one screen without creating a room. Use the joystick, arrow keys or WASD to move. Tap the action button or press Space to dash, swing or lock your throw. Practice tennis goes to three points and you serve first. **Try a solo round** goes straight to Chef’s Looking. Hold the button or Space to run and release when the chef turns around.
 
@@ -17,7 +17,7 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 - **Quick setup.** Scan the code, type a name, go. Nobody downloads an app.
 - **Never short of players.** Bots fill the empty seats and give them up when a real person joins.
 - **One champion for the night.** Party Mode deals a run of different games and keeps score between them.
-- **3D arenas, music and sound.** The music follows the round, and phones make their own sounds.
+- **3D arenas, music and sound.** Every game has its own place: a hot pan on the hob, a dustbin lid in the alley, a barbecue, a picnic plate. The music follows the round, and phones make their own sounds.
 - **Static hosting.** Serve the game over HTTPS. You don’t need to run a game server. Players need internet access to connect.
 
 ## The games
@@ -39,10 +39,10 @@ Pick **Shuffle** to cycle through the full lineup in random order before repeati
 
 | | |
 |---|---|
-| ![Pan Rumble: four eggs left on the hot pan while another falls off the edge](docs/screenshots/pan-rumble.jpg) **Pan Rumble** | ![Tomato Tennis: a perfect return in the middle of a rally](docs/screenshots/tomato-tennis.jpg) **Tomato Tennis** |
-| ![Rotten Egg: the reveal, showing who started it](docs/screenshots/rotten-egg.jpg) **Rotten Egg** | ![Chef's Looking: the chef has turned round and sent three moving eggs back to the start](docs/screenshots/chefs-looking.jpg) **Chef's Looking** |
-| ![Egg Curling: lining up a throw at the plate](docs/screenshots/egg-curling.jpg) **Egg Curling** | ![Butter Ball: two teams chasing the butter](docs/screenshots/butter-ball.jpg) **Butter Ball** |
-| ![Hot Pepper: two eggs holding burning peppers](docs/screenshots/hot-pepper.jpg) **Hot Pepper** | ![Crumb Grab: eggs racing for crumbs and a golden star](docs/screenshots/crumb-grab.jpg) **Crumb Grab** |
+| ![Pan Rumble: three eggs left on the hot pan as a fourth tumbles over the edge, with two fried eggs where others landed](docs/screenshots/pan-rumble.jpg) **Pan Rumble** | ![Tomato Tennis: the tomato drops towards a player waiting to swing](docs/screenshots/tomato-tennis.jpg) **Tomato Tennis** |
+| ![Rotten Egg: the reveal on a slimy dustbin lid, showing who started it](docs/screenshots/rotten-egg.jpg) **Rotten Egg** | ![Chef's Looking: the chef has turned round and sent a moving egg back to the start](docs/screenshots/chefs-looking.jpg) **Chef's Looking** |
+| ![Egg Curling: three eggs thrown at the target and three waiting](docs/screenshots/egg-curling.jpg) **Egg Curling** | ![Butter Ball: two teams chasing the butter](docs/screenshots/butter-ball.jpg) **Butter Ball** |
+| ![Hot Pepper: two eggs holding burning peppers on a barbecue](docs/screenshots/hot-pepper.jpg) **Hot Pepper** | ![Crumb Grab: eggs racing for crumbs on a picnic plate](docs/screenshots/crumb-grab.jpg) **Crumb Grab** |
 
 **Party Mode** keeps score between games and ends with one champion.
 
@@ -150,7 +150,7 @@ Open `http://localhost:8765/host.html?local=1` and press start. Open `http://loc
 - `play.html`, `js/play.js`: the phone controller
 - `js/net.js`: connection (PeerJS, plus a local test mode)
 - `js/party.js`: Party Mode's game plan, points and scoreboard
-- `js/art3d.js` draws the 3D arenas, eggs and props from the pictures in `art/`. The models are in `tools/art/studio.js`; after changing one, run `python3 tools/art/bake.py`.
+- `js/art3d.js` draws the 3D arenas, eggs and props from the pictures in `art/`. The models are in `tools/art/studio.js` (arenas, tables, covers) and `tools/art/cast.js` (characters and props). After changing one, run `python3 tools/art/bake.py`, or add names to bake only those, such as `bake.py pan lid`.
 - `js/music.js`: the music, played by code and driven by what is happening in the round
 - `js/icons.js`: the game icons · `js/shared.js`: the egg drawing · `js/audio.js`: all sound, generated in code
 - `css/base.css`: colours, type and buttons shared by every page
