@@ -11,3 +11,5 @@ These files match the published npm packages byte for byte. Each file retains it
 | nunito.woff2 | [@fontsource-variable/nunito 5.3.1](https://registry.npmjs.org/@fontsource-variable/nunito/-/nunito-5.3.1.tgz) · files/nunito-latin-wght-normal.woff2 | [OFL 1.1](licenses/nunito.txt) |
 
 Run `shasum -a 256 -c vendor/SHA256SUMS` from the project root to verify the bundled files. When upgrading, check the distribution files and notices, update the checksums and run the browser tests.
+
+The art tool (`tools/art/`) uses [Three.js 0.169.0](https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js) ([MIT](licenses/three.txt)). The game never loads it.

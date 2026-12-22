@@ -1,5 +1,6 @@
 import { shuffled } from '../shared.js';
 import { rr, seek, clock, dress } from './pan.js';
+import { art, stage, prop, turnFrame } from '../art3d.js';
 
 const HW = 540, HH = 310, GOAL = 135, BR = 28, WIN = 2, TIME = 60;
 const TEAMS = [{ name: 'Red team', c: '#ff5a4e' }, { name: 'Blue team', c: '#3b8cff' }];
@@ -83,6 +84,7 @@ export default {
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
+  heat: c => c.G.time < 10 ? 1 : (TIME - c.G.time) / 80,
   winLabel(c) { const G = c.G; return G.done === -1 ? null : G.tie ? `${TEAMS[G.done].name} (butter in ${TEAMS[1 - G.done].name.split(' ')[0]}'s half)` : TEAMS[G.done]?.name; },
   nobody: 'It\'s a draw!',
   hud(c) {
@@ -93,6 +95,7 @@ export default {
   status(c, p) { const G = c.G; return { status: `${TEAMS[p.team]?.name || ''} · ${G.score[0]}–${G.score[1]}`, big: 'Tap to dash' }; },
   draw(c, g, t) {
     const G = c.G, b = G.ball;
+    if (!stage(g, 'butter')) {
     g.fillStyle = '#1d1917'; rr(g, -HW - 34, -HH - 34, HW * 2 + 68, HH * 2 + 68, 46); g.fill();
     for (const s of [-1, 1]) { // goal pockets
       g.fillStyle = TEAMS[s < 0 ? 0 : 1].c; rr(g, s < 0 ? -HW - 58 : HW + 4, -GOAL, 54, GOAL * 2, 16); g.fill();
@@ -104,11 +107,13 @@ export default {
     g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 4;
     g.beginPath(); g.moveTo(0, -HH); g.lineTo(0, HH); g.moveTo(90, 0); g.arc(0, 0, 90, 0, 7); g.stroke();
     for (const s of [-1, 1]) { g.strokeStyle = TEAMS[s < 0 ? 0 : 1].c; g.globalAlpha = 0.5; g.lineWidth = 6; g.beginPath(); g.moveTo(s * HW, -GOAL); g.lineTo(s * HW, GOAL); g.stroke(); g.globalAlpha = 1; }
+    }
     for (const p of c.eggs()) { // team ring under each egg
       g.strokeStyle = TEAMS[p.team]?.c || '#fff'; g.lineWidth = 7; g.globalAlpha = 0.85;
       g.beginPath(); g.ellipse(p.x, p.y + c.EGG_R * 0.75, c.EGG_R * 1.15, c.EGG_R * 0.5, 0, 0, 7); g.stroke(); g.globalAlpha = 1;
     }
     g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(b.x + 4, b.y + BR * 0.8, BR, BR * 0.35, 0, 0, 7); g.fill();
+    if (prop(g, 'butterpat', b.x, b.y, 1, turnFrame('butterpat', b.rot))) return;
     g.save(); g.translate(b.x, b.y); g.rotate(b.rot);
     g.fillStyle = '#ffe27a'; g.strokeStyle = '#c99a1a'; g.lineWidth = 4; rr(g, -BR, -BR * 0.85, BR * 2, BR * 1.7, 9); g.fill(); g.stroke();
     g.fillStyle = '#fff8d0'; rr(g, -BR * 0.7, -BR * 0.6, BR * 0.8, BR * 0.3, 4); g.fill();

@@ -22,31 +22,53 @@ const shade = (hex, k) => {
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 };
 
+// Half the egg's outline, top to bottom, in units of its radius. The 3D shell is turned from the same curve,
+// so rendered and painted eggs line up exactly under the same face.
+export function eggProfile(n = 48) {
+  const cut = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; }, out = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; out.push([cut(0, .72, .98, .95, t), cut(-1.12, -1.12, -.1, .25, t)]); }
+  for (let i = 1; i <= n; i++) { const t = i / n; out.push([cut(.95, .9, .5, 0, t), cut(.25, .82, .98, .98, t)]); }
+  return out;
+}
+let shellArt = new Map(); // rendered shells by colour, once js/art3d.js has made them
+export const setShells = m => { shellArt = m; };
+
+// The painted shell, for phones and for screens without 3D: key light, deep side, bounce light, gloss.
+function paintShell(g, r, color) {
+  const path = () => {
+    g.beginPath();
+    g.moveTo(0, -r * 1.12);
+    g.bezierCurveTo(r * 0.72, -r * 1.12, r * 0.98, -r * 0.1, r * 0.95, r * 0.25);
+    g.bezierCurveTo(r * 0.9, r * 0.82, r * 0.5, r * 0.98, 0, r * 0.98);
+    g.bezierCurveTo(-r * 0.5, r * 0.98, -r * 0.9, r * 0.82, -r * 0.95, r * 0.25);
+    g.bezierCurveTo(-r * 0.98, -r * 0.1, -r * 0.72, -r * 1.12, 0, -r * 1.12);
+  };
+  const body = g.createRadialGradient(-r * .32, -r * .5, r * .05, -r * .05, -r * .05, r * 1.3);
+  body.addColorStop(0, shade(color, .42)); body.addColorStop(.3, shade(color, .12)); body.addColorStop(.58, color); body.addColorStop(.84, shade(color, -.26)); body.addColorStop(1, shade(color, -.42));
+  g.fillStyle = body; path(); g.fill();
+  g.save(); path(); g.clip();
+  const bounce = g.createRadialGradient(r * .3, r * 1.25, r * .1, r * .3, r * 1.1, r * .8); // light coming back up off the floor
+  bounce.addColorStop(0, 'rgba(255,225,200,.42)'); bounce.addColorStop(1, 'rgba(255,225,200,0)'); g.fillStyle = bounce; g.fillRect(-r, 0, r * 2, r);
+  const gloss = g.createLinearGradient(0, -r, 0, -r * .3); gloss.addColorStop(0, 'rgba(255,255,255,.85)'); gloss.addColorStop(1, 'rgba(255,255,255,.08)');
+  g.fillStyle = gloss; g.beginPath(); g.ellipse(-r * .3, -r * .62, r * .15, r * .31, .62, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(-r * .54, -r * .2, r * .05, 0, 7); g.fill();
+  g.restore();
+  g.lineWidth = Math.max(1, r * .035); g.strokeStyle = shade(color, -.55); path(); g.stroke();
+}
+
 // Draws a cartoon egg seen from above-ish. mood: calm | dash | scared | out | win
 export function drawEgg(g, x, y, r, color, { mood = 'calm', look = [0, 0], blink = false, squash = 0, cracked = 0 } = {}) {
   g.save();
   g.translate(x, y);
   const sx = 1 + squash, sy = 1 - squash * 0.6;
   // shadow
-  g.fillStyle = 'rgba(0,0,0,.35)';
-  g.beginPath(); g.ellipse(r * 0.12, r * 0.95, r * 0.9 * sx, r * 0.28, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(8,3,26,.2)'; g.beginPath(); g.ellipse(r * 0.24, r * 0.99, r * 1.04 * sx, r * 0.33, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(8,3,26,.42)'; g.beginPath(); g.ellipse(r * 0.08, r * 0.93, r * 0.68 * sx, r * 0.18, 0, 0, 7); g.fill(); // darkest where it touches
   g.scale(sx, sy);
   // shell: egg shape (narrower top)
-  const grd = g.createRadialGradient(-r * 0.35, -r * 0.55, r * 0.1, 0, 0, r * 1.35);
-  grd.addColorStop(0, shade(color, 0.24)); grd.addColorStop(0.64, color);
-  grd.addColorStop(0.65, shade(color, -0.16)); grd.addColorStop(1, shade(color, -0.23));
-  g.fillStyle = grd;
-  g.beginPath();
-  g.moveTo(0, -r * 1.12);
-  g.bezierCurveTo(r * 0.72, -r * 1.12, r * 0.98, -r * 0.1, r * 0.95, r * 0.25);
-  g.bezierCurveTo(r * 0.9, r * 0.82, r * 0.5, r * 0.98, 0, r * 0.98);
-  g.bezierCurveTo(-r * 0.5, r * 0.98, -r * 0.9, r * 0.82, -r * 0.95, r * 0.25);
-  g.bezierCurveTo(-r * 0.98, -r * 0.1, -r * 0.72, -r * 1.12, 0, -r * 1.12);
-  g.fill();
-  g.lineWidth = Math.max(1.5, r * 0.085); g.strokeStyle = '#17102e'; g.stroke();
-  // shine
-  g.fillStyle = 'rgba(255,255,255,.55)';
-  g.beginPath(); g.ellipse(-r * 0.26, -r * 0.79, r * 0.085, r * 0.24, 0.69, 0, 7); g.fill();
+  const shell = shellArt.get(color);
+  if (shell) g.drawImage(shell.cv, shell.x * r, shell.y * r, shell.w * r, shell.h * r);
+  else paintShell(g, r, color);
   // cracks
   if (cracked > 0) {
     g.strokeStyle = '#17102e'; g.lineWidth = r * 0.07; g.lineJoin = 'round';

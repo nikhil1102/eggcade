@@ -271,3 +271,104 @@ h2 span { color:var(--dim) }
 #retryRoom { min-height:40px; padding:8px 14px }
 #soloFallback { color:var(--yolk) }
 #lobby.away ~ #toast { display:none }
+
+/* ---------- Party Mode ---------- */
+#games .mix { min-height:52px; font:400 17px/1.05 var(--display); background:linear-gradient(180deg,#7446d8,#5a31b6); box-shadow:inset 0 2px #a786f5,inset 0 -5px #3b1f82 }
+#games .mix i { width:28px; height:28px }
+#games .mix.on { background:var(--yolk); box-shadow:inset 0 2px #ffe37a,inset 0 -5px #ee9515 }
+#score .chip strong { font:400 16px/1 var(--display); color:var(--yolk) }
+
+#board { position:fixed; inset:0; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(10px,2.6vh,28px); padding:24px clamp(16px,4vw,64px) 76px; overflow:auto; text-align:center; background:radial-gradient(ellipse at 50% 30%,#4c2696,#1b0f39 72%) }
+#board h1 { font-size:min(9vw,10vh,96px); line-height:1.05; color:var(--yolk); text-shadow:0 .05em #ee671d,0 .1em #7a2851,0 .14em var(--ink); transform:rotate(-2deg); animation:hop .5s cubic-bezier(.24,1.5,.44,1) both }
+#board > p { font:800 clamp(16px,2.6vh,26px) var(--body) }
+
+.cards { list-style:none; margin:0; padding:14px 0 0; display:flex; flex-wrap:wrap; justify-content:center; gap:clamp(8px,1.4vw,22px); width:100%; max-width:1500px }
+.cards li { position:relative; width:min(17.5%,34vh); perspective:900px }
+.cards[data-n="3"] li { width:min(28%,48vh) }
+.cards[data-n="8"] li { width:min(22%,34vh) }
+.flip { position:relative; aspect-ratio:300/235; transform-style:preserve-3d; transition:transform .55s cubic-bezier(.3,1.4,.5,1); transform:rotateY(180deg) }
+.up .flip { transform:none }
+.flip > * { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:16px; overflow:hidden }
+.face { background:var(--cream); color:var(--ink); display:flex; flex-direction:column; box-shadow:0 6px #120a29 }
+.face svg { width:100%; display:block }
+.face b { flex:1; display:grid; place-items:center; font:400 clamp(13px,1.5vw,24px)/1 var(--display) }
+.back { transform:rotateY(180deg); display:grid; place-items:center; font:400 clamp(40px,6vw,90px)/1 var(--display); color:#a786f5; background:#3a2179; box-shadow:inset 0 0 0 6px #5b38ab,0 6px #120a29 }
+.cards em { position:absolute; right:-10px; top:-16px; font:400 clamp(13px,1.4vw,20px)/1 var(--display); color:var(--cream); background:var(--red); padding:.5em .7em; border-radius:99px; transform:rotate(5deg) scale(0); transition:transform .3s .45s cubic-bezier(.3,1.7,.5,1); box-shadow:0 4px #7c2038 }
+.cards .up em { transform:rotate(5deg) }
+
+.track { list-style:none; margin:0; padding:0; display:flex; gap:10px }
+.track li { width:clamp(34px,5.4vh,52px); aspect-ratio:1; padding:7px; border-radius:50%; background:#2a1a5a; opacity:.5 }
+.track svg { width:100%; height:100%; display:block }
+.track .done { opacity:1; background:#1f7a55 }
+.track .now { opacity:1; background:var(--yolk); animation:nudge 1s ease-in-out infinite alternate }
+@keyframes nudge { to { transform:translateY(-6px) } }
+
+.split { display:flex; align-items:center; justify-content:center; gap:clamp(18px,4vw,64px); width:min(1240px,100%) }
+.rows { --row:min(8.6vh,72px,60vh/var(--n)); list-style:none; margin:0; padding:0; position:relative; flex:1 1 680px; max-width:820px; height:calc(var(--row)*var(--n)) }
+.rows li { position:absolute; left:0; right:0; top:0; height:calc(var(--row) - 8px); transform:translateY(calc(var(--row)*var(--i))); transition:transform .7s cubic-bezier(.4,1.25,.5,1),background .3s; display:grid; grid-template-columns:2.2em 2.4em minmax(5em,9em) 1fr 2.6em 2.8em; align-items:center; gap:clamp(6px,.9vw,14px); padding:0 14px 0 6px; border-radius:16px; background:#160d33cc; font-size:clamp(15px,2.7vh,24px); text-align:left }
+.rows .lead { background:#5d3aa8 }
+.rows .pos { font:400 1em/1 var(--display); color:var(--dim); text-align:center; font-style:normal }
+.rows .lead .pos { color:var(--yolk) }
+.rows svg { height:calc(var(--row) - 14px); width:auto; justify-self:center }
+.rows b { font-weight:900; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.bar { height:46%; border-radius:99px; background:#ffffff14; overflow:hidden }
+.bar i { display:block; height:100%; min-width:0; border-radius:99px; background:var(--c); transition:width .12s linear }
+.rows strong { font:400 1.35em/1 var(--display); text-align:right }
+.rows em { font:400 1em/1 var(--display); color:var(--mint); opacity:0; transform:translateX(-14px) scale(.6); transition:all .3s cubic-bezier(.3,1.7,.5,1) }
+.rows .gain em { opacity:1; transform:none }
+.split aside { flex:0 0 min(290px,26vw); display:grid; gap:10px; justify-items:center; opacity:0; transform:translateX(30px) rotate(8deg); transition:all .5s cubic-bezier(.3,1.5,.5,1) }
+.split aside.in { opacity:1; transform:rotate(1.5deg) }
+.split aside p { font:400 clamp(17px,2vw,26px)/1 var(--display); color:var(--cyan) }
+.split aside div { width:100%; border-radius:20px; overflow:hidden; box-shadow:0 7px #120a29 }
+.split aside svg { width:100%; display:block }
+.split aside b { font:400 clamp(20px,2.3vw,34px)/1 var(--display) }
+.split aside span { color:var(--dim) }
+.split aside em { font:400 clamp(16px,1.6vw,22px)/1 var(--display); color:var(--cream); background:var(--red); padding:.5em .8em; border-radius:99px; box-shadow:0 4px #7c2038 }
+#skip { position:fixed; right:18px; bottom:16px; min-height:46px; font-size:15px }
+
+#banner .art { width:min(38vh,46vw); margin:0 auto 18px; border-radius:20px; overflow:hidden; box-shadow:0 8px #120a29; transform:rotate(-2deg) }
+#banner .art svg { width:100%; display:block }
+#banner em { display:block; width:fit-content; margin:0 auto 14px; font:400 clamp(16px,1.9vw,26px)/1 var(--display); letter-spacing:0; color:var(--ink); background:var(--cyan); padding:.5em .9em; border-radius:99px; -webkit-text-stroke:0; text-shadow:none }
+#banner em.final { background:var(--red); color:var(--cream) }
+#banner.intro { font-size:clamp(34px,min(5.4vw,9vh),84px) }
+#toast.live { background:var(--cream) }
+#lobby.away ~ #toast.live { display:block }
+
+#quit { min-height:44px; border-radius:30px; font:900 15px var(--body); padding:8px 16px }
+#menu { width:min(92vw,430px); padding:28px; border:3px solid var(--line); border-radius:26px; background:var(--ink2); color:var(--cream); text-align:center }
+#menu[open] { display:grid; gap:12px }
+#menu::backdrop { background:#100b26c9 }
+#menu h2 { font:400 34px/1.1 var(--display); color:var(--yolk); margin:0 0 8px }
+
+@media (max-width:900px) {
+  .split { flex-direction:column }
+  .rows { --row:min(6vh,54px); flex:none; width:100% }
+  .rows li { grid-template-columns:1.8em 2em minmax(4em,7em) 1fr 2.3em 2.5em; font-size:15px }
+  .split aside { flex:none; width:min(200px,50vw) }
+  .cards li, .cards[data-n] li { width:min(44%,24vh) }
+}
+@media (max-height:500px) { #banner .art { display:none } #board { justify-content:start; padding-top:12px } }
+@media (min-width:761px) and (max-height:850px) { #games .mix { min-height:42px; font-size:16px } #games .mix i { width:24px; height:24px } }
+@media (min-width:761px) and (max-width:1050px) { #games .mix { font-size:15px } }
+#board:not([hidden]) ~ #tools { z-index:5 } /* the way out stays reachable on the scoreboard */
+
+/* the title card dims the table behind it, so it never fights with the eggs */
+#banner.intro::before { content:""; position:fixed; inset:-100vh -100vw; z-index:-1; background:radial-gradient(ellipse closest-side at center,#1a0f3df2 24%,#1a0f3dcc 46%,#1a0f3d99); }
+/* sized for a sofa three metres away */
+.split { width:min(90vw,1680px) }
+.rows { --row:min(8.6vh,104px,min(62vh,100vh - 330px)/var(--n)); max-width:1120px }
+.rows li { font-size:clamp(15px,min(2.9vh,calc(var(--row)*.42)),42px); border-radius:calc(var(--row)*.26) }
+.split aside { flex-basis:min(440px,27vw) }
+.split aside span { font-size:clamp(14px,2vh,24px) }
+.track li { width:clamp(34px,6vh,68px); padding:clamp(7px,1.1vh,13px) }
+.cards { max-width:1700px }
+#menu { width:min(92vw,max(430px,46vh)); padding:max(24px,3.4vh) }
+#menu > * { font-size:max(17px,2vh) }
+#menu > .btn, #menu > button { min-height:max(52px,6.4vh) }
+#menu h2 { font-size:max(34px,4.4vh) }
+@media (min-width:1500px) and (min-height:850px) {
+  #score .chip { font-size:21px; padding:6px 17px 6px 12px; gap:11px } #score .chip i { width:16px; height:16px } #score .chip strong { font-size:23px } #score .pips b { width:12px; height:12px }
+  #hud { font-size:40px; padding:5px 30px 3px } #hud small { font-size:24px }
+  #tools .icon { width:56px; min-height:56px } #tools svg { width:26px; height:26px } #quit, #skip { min-height:56px; font-size:20px; padding:8px 24px }
+}
+@media (max-width:900px) { .rows { --row:min(6vh,54px) } .split aside { flex-basis:auto } }

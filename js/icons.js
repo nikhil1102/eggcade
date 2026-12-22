@@ -37,6 +37,10 @@ const ICONS = {
     <path d="M10 5Q8 3.5 10 2M16 4Q14 2.5 16 1M22 5Q20 3.5 22 2" fill="none" stroke="#9bd12e" stroke-width="1.8" stroke-linecap="round"/>`),
   curling: S('0 0 32 32', `
     <circle cx="16" cy="16" r="14" fill="#f3ecd8" ${O}/><circle cx="16" cy="16" r="10" fill="#3b8cff"/><circle cx="16" cy="16" r="6.5" fill="#f3ecd8"/><circle cx="16" cy="16" r="3.5" fill="#ff5a4e"/>`),
+  party: S('0 0 32 32', `
+    <path d="M9 7H4C4 13 6 16 11 17M23 7H28C28 13 26 16 21 17" fill="none" stroke="#15112b" stroke-width="2.6"/>
+    <path d="M8 4H24V12C24 18 20 21 16 21C12 21 8 18 8 12Z" fill="#ff619e" ${O}/><path d="M14 21H18V25H22V29H10V25H14Z" fill="#ff619e" ${O}/>
+    <path d="M16 7L17.6 10.4L21 10.8L18.5 13.2L19.2 16.6L16 14.9L12.8 16.6L13.5 13.2L11 10.8L14.4 10.4Z" fill="#fff"/>`),
   shuffle: S('0 0 32 32', `
     <rect x="4" y="4" width="24" height="24" rx="6" fill="#f3ecd8" ${O}/>
     <circle cx="11" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="21" cy="11" r="2.4" fill="#ff3d8b"/><circle cx="16" cy="16" r="2.4" fill="#ff3d8b"/>
@@ -55,6 +59,10 @@ const paths = {
   phone: '<rect x="5.5" y="1.5" width="13" height="21" rx="3"/><path d="M11 19h2"/>',
   volume: '<path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6M19 5q6 7 0 14"/>',
   muted: '<path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.8"/><circle cx="17.5" cy="16" r="2.8"/>',
+  nomusic: '<path d="M9 18V9M9 5l11-2v10M3 3l18 18"/><circle cx="6.5" cy="18" r="2.8"/>',
+  exit: '<path d="M10 3H4v18h6M15 7l5 5-5 5M20 12H9"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 1.5M12 17h.01"/>',
   left: '<path d="m15 5-7 7 7 7"/>', right: '<path d="m9 5 7 7-7 7"/>',
   close: '<path d="M6 6l12 12M6 18 18 6"/>',

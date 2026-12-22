@@ -23,6 +23,8 @@ export default {
     return c.playT >= 65 ? [] : null;
   },
   draw(c, g, t) { drawPan(g, t, c.G.panR, c.phase === 'play' && c.G.panR < R0); },
+  rank: (c, p) => p.outAt ?? 1e9,
+  heat: c => Math.max((R0 - c.G.panR) / 300, c.playT / 60),
   mood(c, p) { return c.phase === 'play' && Math.hypot(p.x, p.y) > c.G.panR - 70 ? 'scared' : null; },
   bot(c, p) {
     const panR = c.G.panR, d = Math.hypot(p.x, p.y);

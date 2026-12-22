@@ -87,6 +87,7 @@ const cookie = '<circle r="53" fill="#f9ae43"/><path d="M-37 -17Q-25 -43 7 -39" 
 const target = '<circle r="69" fill="#fff"/><circle r="48" fill="#527fff"/><circle r="32" fill="#fff"/><circle r="16" fill="#fe5374"/>';
 const covers = {
   shuffle: ['#bc8dff','#7442dd',at(150,106,.75,-7,shell('#ffcd31','wink'))+at(233,104,.64,18,bolt)],
+  party: ['#ffb3dc','#ff3d8b', at(78,116,.5,-16,shell('#65d4ff','happy'))+at(224,116,.5,16,shell('#a5f05a','wink'))+at(150,106,.66,0,shell('#ffcf30','win'))+at(150,30,.72,-6,crown)],
   rumble: ['#a967ff','#6535dd', at(142,137,.54,-8,pan)+at(100,84,.48,-23,shell('#ffcf30','fierce',band))+at(196,65,.42,23,shell('#ff87ac','shock'))+at(147,49,.42,8,bolt)],
   tennis: ['#ff9675','#f93f64', at(104,113,.7,-9,shell('#ffecac','fierce',band))+at(179,129,.23,-56,pan)+at(219,61,.65,18,tomato)],
   rotten: ['#adf459','#30b77c', at(156,106,.75,14,shell('#bbf442','cool'))+'<path d="M72 99q-18 -11 -8 -26t-2 -23M240 102q20 -18 10 -31t1 -22" stroke="#236754" stroke-width="7"/>'],

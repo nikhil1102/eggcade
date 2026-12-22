@@ -1,5 +1,6 @@
 import { shuffled } from '../shared.js';
 import { rr, dress } from './pan.js';
+import { art, stage, prop, turnFrame } from '../art3d.js';
 
 // Tomato Tennis. Two teams rally a cherry tomato over the net. Eggs run to the ball by themselves;
 // the player's only job is to swing at the right moment. Each side hits in rotation, so 2 to 8 can play.
@@ -53,7 +54,7 @@ function startServe(c) {
   G.phase = 'serve'; G.t = 0; G.rally = 0; G.ball = null;
   G.hitter = nextUp(G, G.serveTeam);
   G.botAt = 0.9 + Math.random() * 0.8;
-  c.send(G.hitter, { t: 'buzz', p: [20, 40, 20] });
+  c.send(G.hitter, { t: 'buzz', p: [20, 40, 20], s: 'turn' });
   c.sync();
 }
 
@@ -121,12 +122,14 @@ function swing(c, p, power, motion) {
 function drawPan(g, x, y, ang, rim) { // every egg carries a little frying pan as a racket
   g.save(); g.translate(x, y); g.rotate(ang);
   g.strokeStyle = '#26201d'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 26); g.stroke();
+  if (prop(g, 'racket', 0, 0)) { g.beginPath(); g.arc(0, -16, 22, 0, 7); g.strokeStyle = rim; g.lineWidth = 3.5; g.stroke(); g.restore(); return; }
   g.fillStyle = '#3a312c'; g.beginPath(); g.arc(0, -16, 21, 0, 7); g.fill();
   g.strokeStyle = rim; g.lineWidth = 4; g.stroke();
   g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.ellipse(-6, -22, 8, 5, -0.5, 0, 7); g.fill();
   g.restore();
 }
 function drawTomato(g, x, y, r, spin) {
+  if (prop(g, 'tomato', x, y, r / 17, turnFrame('tomato', spin))) return;
   const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
   grd.addColorStop(0, '#ff8a72'); grd.addColorStop(0.5, '#e8281c'); grd.addColorStop(1, '#9c120a');
   g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
@@ -139,6 +142,7 @@ export default {
   id: 'tennis', name: 'Tomato Tennis', controls: 'swing', physics: false, eggR: R,
   teams: TEAMS.map(t => t.name), // the host pauses while either side has nobody who can play
   blurb: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 5 points.',
+  quick: 'Two teams, one tomato. Your egg runs to the ball by itself. When it says SWING!, swing your phone or tap. First team to 3 points.',
   tip: 'Swing when it says SWING! · or tap',
   view: { w: HW + 110, h: HH + 90 },
   fill: n => n % 2, // a bot evens out the teams
@@ -151,7 +155,7 @@ export default {
       p.hx = side(t) * (330 + (j % 2) * 90); p.hy = (j - (m - 1) / 2) * Math.min(170, (HH * 2 - 120) / m);
       p.x = p.hx; p.y = p.hy; p.swingT = 0; p.lock = 0;
     });
-    const G = { teams, rot: [0, 0], score: [0, 0], phase: 'serve', t: 0, win:c.solo ? 3 : WIN, serveTeam: c.solo || Math.random() < 0.5 ? 0 : 1, hitter: null, ball: null,
+    const G = { teams, rot: [0, 0], score: [0, 0], phase: 'serve', t: 0, win: c.solo || c.quick ? 3 : WIN, serveTeam: c.solo || Math.random() < 0.5 ? 0 : 1, hitter: null, ball: null,
       rally: 0, splats: [], fx: [], call: null, slow: 0, done: null, window: WINDOW, stretch: 0, botAt: 1.2, botPow: 0.6 };
     G.hitter = nextUp(G, G.serveTeam);
     return G;
@@ -198,6 +202,7 @@ export default {
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
+  heat: c => Math.max(c.G.rally / 9, Math.max(...c.G.score) / c.G.win * .7),
   winLabel(c) { return TEAMS[c.G.done]?.name; },
   labelColor(c, p) { return TEAMS[p.team]?.c; },
   mood(c, p) { const G = c.G; return G.phase === 'fly' && G.hitter === p ? 'dash' : G.phase === 'dead' && p.team === 1 - G.serveTeam ? null : null; },
@@ -217,6 +222,8 @@ export default {
   draw(c, g, t) {
     const G = c.G, b = G.ball;
     // the court is a big wooden cutting board
+    const real = stage(g, 'tennis');
+    if (!real) {
     const wood = g.createLinearGradient(0, -HH, 0, HH); wood.addColorStop(0, '#c08a4e'); wood.addColorStop(1, '#8f5f2e');
     g.fillStyle = '#5b3a1a'; rr(g, -HW - 44, -HH - 44, HW * 2 + 88, HH * 2 + 88, 40); g.fill();
     g.fillStyle = wood; rr(g, -HW - 30, -HH - 30, HW * 2 + 60, HH * 2 + 60, 30); g.fill();
@@ -226,16 +233,20 @@ export default {
     g.strokeStyle = 'rgba(255,246,230,.85)'; g.lineWidth = 5;
     g.strokeRect(-HW, -HH, HW * 2, HH * 2);
     g.beginPath(); for (const s of [-1, 1]) { g.moveTo(s * 250, -HH); g.lineTo(s * 250, HH); } g.moveTo(-250, 0); g.lineTo(250, 0); g.stroke();
+    }
     for (const s of G.splats) { // where tomatoes have met their end
+      if (Math.abs(s.x) > HW + 20 || Math.abs(s.y) > HH + 20) continue; // off the board: nothing there to splat on
       g.fillStyle = 'rgba(200,30,20,.75)'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
       for (let i = 0; i < 7; i++) { const a = s.seed + i * 0.9, d = s.r * (0.9 + (i % 3) * 0.35); g.beginPath(); g.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, s.r * 0.28, 0, 7); g.fill(); }
       g.fillStyle = 'rgba(255,220,150,.8)'; for (let i = 0; i < 4; i++) { const a = s.seed * 2 + i * 1.7; g.beginPath(); g.ellipse(s.x + Math.cos(a) * s.r * 0.4, s.y + Math.sin(a) * s.r * 0.4, 3, 5, a, 0, 7); g.fill(); }
     }
     // the net
+    if (!real) {
     g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 14; g.beginPath(); g.moveTo(8, -HH - 16); g.lineTo(8, HH + 16); g.stroke();
     g.strokeStyle = '#fff6e6'; g.lineWidth = 8; g.beginPath(); g.moveTo(0, -HH - 18); g.lineTo(0, HH + 18); g.stroke();
     g.strokeStyle = 'rgba(40,25,10,.35)'; g.lineWidth = 2; g.beginPath(); for (let y = -HH; y <= HH; y += 22) { g.moveTo(-4, y); g.lineTo(4, y); } g.stroke();
     g.fillStyle = '#26201d'; for (const s of [-1, 1]) { g.beginPath(); g.arc(0, s * (HH + 20), 12, 0, 7); g.fill(); }
+    }
     // a pool of light on the floor under whoever has to hit next
     if (G.hitter && G.phase !== 'dead') {
       const p = G.hitter, lamp = g.createRadialGradient(p.x, p.y + 10, 10, p.x, p.y + 10, 150);
@@ -247,7 +258,7 @@ export default {
       const left = b.T - b.t, col = TEAMS[b.recv.team].c, now = ready(G);
       g.fillStyle = now ? 'rgba(255,194,26,.4)' : 'rgba(255,246,230,.12)'; g.beginPath(); g.arc(b.to.x, b.to.y, 52, 0, 7); g.fill();
       g.strokeStyle = now ? '#ffc21a' : '#fff6e6'; g.lineWidth = now ? 10 : 6; g.stroke();
-      if (left > 0) { g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(b.to.x, b.to.y, 52 + left * 190, 0, 7); g.stroke(); }
+      if (left > 0 && left < 1.1) { g.globalAlpha = Math.min(1, (1.1 - left) * 2.5); g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(b.to.x, b.to.y, 52 + left * 190, 0, 7); g.stroke(); g.globalAlpha = 1; }
     }
     for (const p of c.eggs()) { // team ring under each egg
       g.strokeStyle = TEAMS[p.team]?.c || '#fff'; g.lineWidth = 6; g.globalAlpha = 0.8;
@@ -267,7 +278,7 @@ export default {
       g.textAlign = 'center'; g.font = `800 ${go ? 44 : 24}px Titan, system-ui`; g.lineWidth = go ? 9 : 6; g.strokeStyle = '#17120f';
       g.strokeText(word, p.x, y); g.fillStyle = go ? '#ffc21a' : '#fff6e6'; g.fillText(word, p.x, y);
     }
-    if (G.phase === 'serve' && G.hitter) { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 16), p.y - 44 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
+    if (G.phase === 'serve' && G.hitter) { const p = G.hitter; drawTomato(g, p.x - side(p.team) * (R + 44), p.y - 26 - Math.abs(Math.sin(t / 170)) * 26, 15, t / 300); }
     if (b) {
       const pos = ballAt(b), r = 15 * (1 + pos.h / 320);
       b.trail.forEach(([x, y], i) => { // a comet tail; a smash sets it on fire

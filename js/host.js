@@ -6,6 +6,9 @@ import { R0 } from './games/pan.js';
 import { marquee, cover } from './illustrations.js';
 import { standings, showPodium } from './results.js';
 import { soloControls } from './solo.js';
+import { loadArt, artLeft } from './art3d.js';
+import { conduct, musicOn, setMusic } from './music.js';
+import { LENGTHS, TOUR, BOARD, LAST_BOARD, planParty, award, showTour, tourAt, showBoard, boardAt } from './party.js';
 import { icon, paintIcons, sprite, paintSprites } from './icons.js';
 
 // This file is the shared core: the room, players, lobby, match flow, egg physics and drawing.
@@ -30,30 +33,35 @@ const names = l => l.length < 2 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} &
 
 /* ---------- state ---------- */
 const players = new Map(); // pid -> player
+const MIXES = { party: 'Party Mode', shuffle: 'Shuffle' }; // picks that are more than one game
+const pickName = () => MIXES[picked] || GAMES[picked].name;
+let partyLen = 5, run = null, board = null; // run: tonight's games while a party is on
 let targetAuto = true; // big rooms play shorter matches unless someone picks a length by hand
 let phase = 'lobby', phaseT = 0, playT = 0, round = 0, target = 3, lastWinners = [], roundKey = 0;
-let picked = 'rumble', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, introT = 0;
-try { const s = sessionStorage.getItem('yolk-game'); if (s === 'shuffle' || ORDER.includes(s)) picked = s; } catch {}
+let picked = 'party', game = GAMES.rumble, G = { panR: R0 }, lastGame = null, introT = 0;
+try { const s = sessionStorage.getItem('yolk-game'); if (MIXES[s] || ORDER.includes(s)) picked = s; } catch {}
 const params = new URLSearchParams(location.search);
 const solo = params.has('solo');
 let practice, result, deck; // result keeps each place's pid inside the host; phones and cards get publicResult
 const publicResult = r => r && { ...r, places: r.places.map(({ pid, ...q }) => q) };
-if (ORDER.includes(params.get('game'))) picked = params.get('game');
+if (ORDER.includes(params.get('game')) || params.get('game') === 'party') picked = params.get('game');
+const menu = $('#menu'); // the big screen's own pause and exit
 let shake = 0;
 const confetti = [], PARTY = ['#ffc21a', '#ff3d8b', '#33e1ff', '#3df2a0', '#f3ecd8', '#5b2bd1'];
 function party() { if (REDUCED) return; for (let i = 0; i < 220; i++) confetti.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.8, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3, s: Math.random() * 6, w: 8 + Math.random() * 8, h: 12 + Math.random() * 10, c: PARTY[i % PARTY.length] }); }
 const parts = [];
 let net = null, code = null;
 let pv = GAMES.rumble, pvT = 0; // the lobby shows the arena of whichever game is picked, as a practice space
-const cur = () => phase === 'lobby' ? pv : game;
+const cur = () => phase === 'lobby' || phase === 'tour' ? pv : game;
 function preview(id) {
   pv = GAMES[id] || GAMES.rumble; pvT = 0;
   const list = [...players.values()];
   for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, cracked: false, team: null, tint: null, crumbs: 0 });
+  labels.clear();
   try { G = pv.setup(api, list) || {}; }
   catch (e) { console.warn('preview failed', id, e); pv = GAMES.rumble; G = pv.setup(api, list) || {}; } // a broken preview must never take the lobby down
 }
-const previewPick = () => preview(picked === 'shuffle' ? ORDER[0] : picked);
+const previewPick = () => preview(MIXES[picked] ? ORDER[0] : picked);
 function lobbyBot(p) { // Give each bot space to roam, with room to read the names.
   p.botWob = (p.botWob || Math.random() * 6) + 0.02;
   const angle = p.ci * Math.PI / 4 + phaseT * 0.11;
@@ -92,7 +100,7 @@ function openRoom() {
   $('#retryRoom').onclick = () => net.retryNow();
   addEventListener('online', () => { if (el.qr.disabled) net.retryNow?.(); });
   net.on('join', onJoin);
-  net.on('leave', pid => { const p = players.get(pid); if (p) markGone(p); });
+  net.on('leave', pid => { const p = players.get(pid); if (p && !p.bot) markGone(p); });
   net.on('msg', onMsg);
   setInterval(() => {
     const now = performance.now();
@@ -102,7 +110,7 @@ function openRoom() {
     }
     housekeeping();
   }, 1000);
-  setInterval(() => { if (phase === 'play') broadcastState(); }, 400); // live scores and prompts on the phones
+  setInterval(() => { if (phase === 'play' && !menu.open) broadcastState(); }, 400); // live scores and prompts on the phones
 }
 
 let inviteOpen = true, previousSize = 0;
@@ -177,6 +185,7 @@ const boss = () => [...players.values()].filter(p => !p.bot && p.connected).sort
 function onJoin(pid, meta) {
   let p = players.get(pid);
   if (p) { // rejoin: same egg, same score
+    if (p.left) { p.left = p.bot = p.temp = false; } // changed their mind: take the egg back from the bot
     p.connected = true; p.seen = performance.now(); p.goneAt = 0;
     p.lastSeq = -1;
     p.in = ZERO;
@@ -200,13 +209,24 @@ function onJoin(pid, meta) {
     players.set(pid, p);
     if (phase === 'lobby') spawnLobby(p);
     else { p.spectator = true; }
-    sfx.join();
+    sfx.voice(p.ci);
   }
   sendYou(p); renderLobby(); renderScore(); broadcastState();
 }
 function markGone(p) {
   if (!p.connected) return;
   p.connected = false; p.goneAt = performance.now(); p.ready = false; p.in = ZERO;
+  renderLobby(); renderScore(); broadcastState();
+}
+
+// Someone chose to leave, so nobody waits for them. A bot plays their egg until the round ends.
+function leaveSeat(p) {
+  if (phase === 'lobby' || phase === 'matchEnd' || p.spectator) players.delete(p.pid);
+  else {
+    Object.assign(p, { left: true, bot: true, temp: true, connected: true, in: ZERO });
+    if (!roster().some(q => !q.bot)) return toLobby(); // that was the last person
+    note(`${p.name} left. A bot is filling in.`);
+  }
   renderLobby(); renderScore(); broadcastState();
 }
 
@@ -230,7 +250,7 @@ function onMsg(pid, m) {
   }
   p.seen = performance.now();
   if (!p.connected) { p.connected = true; p.goneAt = 0; renderLobby(); renderScore(); broadcastState(); }
-  if ((waitingT || document.hidden) && (m.t === 'dash' || m.t === 'swing')) return;
+  if ((waitingT || document.hidden || menu.open) && (m.t === 'dash' || m.t === 'swing')) return;
   switch (m.t) {
     case 'sync': sendState(p); break;
     case 'i': {
@@ -243,11 +263,12 @@ function onMsg(pid, m) {
     case 'ready': if (phase === 'lobby') { p.ready = !!m.v; renderLobby(); broadcastState(); maybeAutoStart(); } break;
     case 'start': if (phase === 'lobby' && canStart()) startMatch(); break;
     case 'again': if (phase === 'matchEnd') startMatch(); break;
-    case 'lobby': if (phase === 'matchEnd') toLobby(); break;
+    case 'lobby': if (phase === 'matchEnd' || (phase !== 'lobby' && p === boss())) { menu.close(); toLobby(); } break;
+    case 'skip': if (p === boss()) skip(); break;
     case 'pick': if (p === boss()) setPicked(m.id); break;
     case 'bot': if (p === boss() && phase === 'lobby') el.bot.click(); break;
     case 'emote': emote(p, m.e); break;
-    case 'bye': markGone(p); break;
+    case 'bye': leaveSeat(p); break;
   }
 }
 
@@ -257,6 +278,7 @@ function emote(p, i) {
   const now = performance.now();
   if (!Number.isInteger(i) || !EMOTES[i] || phase === 'lobby' || now - (p.emoteAt || 0) < 350) return; // only a real index: "constructor" would print code on the TV
   p.emoteAt = now;
+  sfx.emote(i);
   const box = $('#emotes'); if (box.childElementCount > 40) return;
   const n = document.createElement('span');
   n.style.left = `${6 + Math.random() * 84}%`; n.style.setProperty('--c', COLORS[p.ci].c);
@@ -267,19 +289,19 @@ function emote(p, i) {
 
 function sendYou(p) {
   if (p.bot) return;
-  net.send(p.pid, { t: 'you', name: p.name, color: COLORS[p.ci].c, colorName: COLORS[p.ci].name });
+  net.send(p.pid, { t: 'you', name: p.name, color: COLORS[p.ci].c, colorName: COLORS[p.ci].name, voice: p.ci });
   sendState(p);
 }
-const GAME_LIST = [...ORDER.map(id => [id, GAMES[id].name]), ['shuffle', 'Shuffle']];
+const GAME_LIST = [...Object.entries(MIXES), ...ORDER.map(id => [id, GAMES[id].name])];
 const colorOf = p => (phase !== 'lobby' && p.tint) || COLORS[p.ci].c; // team games dress each side in its own colours
 function sendState(p) {
   if (p.bot || solo) return;
-  const gm = phase === 'lobby' ? null : game, extra = (gm && !p.spectator && phase === 'play' && gm.status?.(api, p)) || {};
-  net.send(p.pid, { t: 'st', phase, waiting: !!waitingT, waitFor: waitingT ? missingTeam() : null, paused: !!document.hidden, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
+  const gm = phase === 'lobby' || phase === 'tour' ? null : game, extra = (gm && !p.spectator && phase === 'play' && gm.status?.(api, p)) || {};
+  net.send(p.pid, { t: 'st', phase, waiting: !!waitingT, waitFor: waitingT ? missingTeam() : null, paused: !!document.hidden, menu: menu.open, party: run && { n: round, of: run.length, gain: p.gain, place: p.place, next: phase === 'board' && round < run.length ? GAMES[run[round]].name : '' }, alive: p.alive && p.fall < 0, spectator: p.spectator, ready: p.ready, score: p.score, target,
     count: roster().length, canStart: canStart(), winners: lastWinners.map(w => w.name), round,
     // Who won is decided by the player's own session id, never by a name someone else could take.
     won: lastWinners.some(w => w.pid === p.pid), place: result?.places.find(q => q.pid === p.pid)?.place, result: publicResult(result),
-    game: gm ? gm.name : picked === 'shuffle' ? 'Shuffle' : GAMES[picked].name, controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
+    game: gm ? gm.name : pickName(), controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
     color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
 const broadcastState = () => players.forEach(sendState);
@@ -330,13 +352,15 @@ function maybeAutoStart() {
 
 function setPhase(p) {
   $('#result').hidden = p !== 'matchEnd';
+  if (p !== 'board' && p !== 'tour') $('#board').hidden = true;
+  $('#quit').hidden = solo || p === 'lobby' || p === 'matchEnd';
   $('#tools').inert = p === 'matchEnd' || !$('#gate').hidden;
   $('#home').hidden = !solo && p !== 'lobby';
   practice?.phase(p);
   phase = p; phaseT = 0; broadcastState(); renderLobby(); renderScore(); renderHud(); }
 
 function setPicked(id) {
-  if (!(id === 'shuffle' || ORDER.includes(id)) || !(phase === 'lobby' || phase === 'matchEnd')) return;
+  if (!(Object.hasOwn(MIXES, id) || ORDER.includes(id)) || !(phase === 'lobby' || phase === 'matchEnd')) return;
   picked = id; try { sessionStorage.setItem('yolk-game', id); } catch {}
   if (phase === 'lobby') previewPick();
   renderLobby(); broadcastState();
@@ -349,25 +373,54 @@ function startMatch() {
   for (const p of players.values()) { p.score = 0; p.spectator = false; }
   result = undefined;
   round = 0; lastWinners = []; lastGame = null; deck = [];
-  nextRound();
+  run = null;
+  if (picked !== 'party' || solo) return nextRound();
+  run = planParty(partyLen, active().length, lastRun); lastRun = run;
+  for (const p of players.values()) p.gain = p.place = undefined;
+  game = GAMES[run[0]];
+  el.lobby.classList.add('away'); el.lobby.inert = true;
+  showTour($('#board'), run); sfx.join();
+  setPhase('tour');
+}
+let lastRun = [];
+function skip() { // straight on to the next game
+  if (phase === 'tour' || (phase === 'board' && round < run.length)) nextRound();
+}
+function showScores() {
+  board = showBoard($('#board'), { run, done: round, rows: roster().filter(p => !p.spectator || p.score).map(p => ({ name: p.name, color: COLORS[p.ci].c, before: p.score - (p.gain || 0), gain: p.gain || 0 })) });
+  const b = $('#skip'); if (b) { b.onclick = skip; }
+  hideBanner(); setPhase('board');
+}
+function finishParty() {
+  const everyone = roster().filter(p => !p.spectator || p.score);
+  if (!everyone.length) return toLobby();
+  const top = Math.max(...everyone.map(p => p.score));
+  lastWinners = everyone.filter(p => p.score === top).map(p => ({ pid: p.pid, name: p.name }));
+  crown(standings(everyone.map(p => ({ pid: p.pid, name: p.name, color: COLORS[p.ci].c, score: p.score, spectator: false })), MIXES.party, round, true));
+}
+function crown(r) { // the podium, for a match or a party
+  result = r;
+  sfx.champion(); setPhase('matchEnd'); hideBanner(); party();
+  showPodium($('#result'), publicResult(result), solo, startMatch, toLobby);
 }
 function nextRound() {
   purgeTemps();
   if (!canStart()) return toLobby();
   round++; playT = 0; roundKey++;
-  if (picked === 'shuffle') {
+  if (run) game = GAMES[run[round - 1]];
+  else if (picked === 'shuffle') {
     if (!deck.length) {
       deck = shuffled(ORDER);
       if (deck[0] === lastGame?.id) deck.push(deck.shift());
     }
     game = GAMES[deck.shift()];
   } else game = GAMES[picked];
-  introT = game !== lastGame ? INTRO : 0; lastGame = game; // explain the rules whenever the game changes
+  introT = game !== lastGame ? INTRO + (run ? .6 : 0) : 0; lastGame = game; // explain the rules whenever the game changes
   const need = game.fill ? game.fill(active().length) : 0;
   for (let i = 0; i < need; i++) addBot(true); // fill-in bots: gone after the round, can't win the match
   const list = [...players.values()].filter(p => p.connected || p.bot);
   for (const p of players.values()) { p.alive = false; p.fall = -1; p.spectator = !(p.connected || p.bot); }
-  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, tint: null, crumbs: 0 });
+  for (const p of list) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, alive: true, fall: -1, dashT: 0, cd: 0, hitT: 0, spectator: false, cracked: false, team: null, tint: null, crumbs: 0, outAt: undefined });
   G = game.setup(api, list) || {};
   el.lobby.classList.add('away');
   el.lobby.inert = true;
@@ -377,20 +430,18 @@ function nextRound() {
 function endRound(winners) {
   winners = winners.filter(p => p.connected);
   const real = winners.filter(p => !p.temp && !p.retiring);
-  for (const w of real) w.score++;
-  const champs = [...players.values()].filter(p => p.score >= target);
+  if (run) {
+    const last = round === run.length, playing = roster().filter(p => !p.spectator && p.connected);
+    const got = award(game, api, playing, real, last ? 2 : 1);
+    for (const p of players.values()) { const a = got.get(p.pid); p.gain = a?.gain ?? 0; p.place = a?.place; p.score += p.gain; }
+  } else for (const w of real) w.score++;
+  const champs = run ? [] : [...players.values()].filter(p => p.score >= target);
   const label = game.winLabel?.(api) || names(winners.map(p => p.name));
   lastWinners = (champs.length ? champs : winners).map(p => ({ pid: p.pid, name: p.name })); // names as they were when it was won
-  if (champs.length) {
-    result = standings(roster().map(p => ({pid:p.pid, name:p.name, color:COLORS[p.ci].c, score:p.score, spectator:p.spectator})), picked === 'shuffle' ? 'Shuffle' : game.name, round);
-    sfx.champion();
-  } else sfx.win();
-  setPhase(champs.length ? 'matchEnd' : 'roundEnd');
-  if (champs.length) {
-    hideBanner();
-    party();
-    showPodium($('#result'), publicResult(result), solo, startMatch, toLobby);
-  }
+  if (champs.length) return crown(standings(roster().map(p => ({pid:p.pid, name:p.name, color:COLORS[p.ci].c, score:p.score, spectator:p.spectator})), picked === 'shuffle' ? 'Shuffle' : game.name, round));
+  sfx.win();
+  setPhase('roundEnd');
+  if (run && winners.length) banner(label, `win${winners.length > 1 && !game.winLabel ? '' : 's'} ${game.name}`);
   else if (winners.length) banner(label, `take${winners.length > 1 && !game.winLabel ? '' : 's'} round ${round}${real.length === 1 ? ` · ${real[0].score}/${target}` : ''}`);
   else banner(game.nobody || 'Scrambled!', 'Nobody takes that one');
 }
@@ -398,6 +449,7 @@ function toLobby() {
   result = undefined;
   waitingT = 0;
   purgeTemps();
+  run = null; if (menu.open) menu.close();
   phase = 'lobby'; roundKey++; confetti.length = 0;
   for (const p of players.values()) { p.ready = p.bot; p.spectator = false; }
   previewPick();
@@ -408,7 +460,7 @@ function toLobby() {
   $('#games .on')?.focus?.({ preventScroll: true });
 }
 function spawnLobby(p) {
-  const a = Math.random() * Math.PI * 2, d = Math.random() * R0 * 0.5;
+  const a = p.ci * Math.PI / 4, d = 215; // each colour has its own spot, so nobody lands on anybody
   Object.assign(p, { x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, alive: true, fall: -1, cracked: false, dashT: 0, cd: 0 });
 }
 
@@ -457,8 +509,9 @@ function wallRect(eggs, hw, hh) {
 }
 
 function step(dt) {
+  if (menu.open) return;
   if ((phase === 'countdown' || phase === 'play') && waitingForPlayers(dt)) return;
-  if (phase === 'lobby' && picked === 'shuffle') { pvT += dt; if (pvT > 4) preview(ORDER[(ORDER.indexOf(pv.id) + 1) % ORDER.length]); } // Shuffle flicks through the games
+  if (phase === 'lobby' && MIXES[picked]) { pvT += dt; if (pvT > 4) preview(ORDER[(ORDER.indexOf(pv.id) + 1) % ORDER.length]); } // the mixes flick through the games
   const now = performance.now(), gm = cur();
   const moving = phase === 'play' || phase === 'lobby';
   if (phase === 'play') playT += dt;
@@ -508,7 +561,7 @@ function step(dt) {
   // phase clock
   phaseT += dt;
   if (phase === 'countdown') {
-    if (phaseT < introT) { if (tick.last !== 'intro') { tick.last = 'intro'; banner(game.name, practice?.intro || game.blurb); sfx.join(); } }
+    if (phaseT < introT) { if (tick.last !== 'intro') { tick.last = 'intro'; intro(); sfx.swoosh(); } }
     else {
       const n = 3 - Math.floor(phaseT - introT);
       if (n !== tick.last) { tick.last = n; if (n > 0) { banner(n, practice?.tip || game.tip); sfx.beep(false); } }
@@ -517,14 +570,16 @@ function step(dt) {
   } else if (phase === 'play') {
     const w = gm.over(api);
     if (w) endRound(w);
-  } else if (phase === 'roundEnd' && phaseT > 3) { hideBanner(); nextRound(); }
+  } else if (phase === 'roundEnd' && phaseT > (run ? 2.6 : 3)) { hideBanner(); if (run) showScores(); else nextRound(); }
+  else if (phase === 'tour') { tourAt($('#board'), phaseT, sfx); if (phaseT > TOUR(run.length)) nextRound(); }
+  else if (phase === 'board') { boardAt(board, phaseT, sfx); if (phaseT > (round < run.length ? BOARD : LAST_BOARD)) { if (round < run.length) nextRound(); else finishParty(); } }
   sizzle(phase === 'play' && game.id === 'rumble' ? 1 : 0); // only the hot pan sizzles, and quietly
 }
 const tick = { last: null };
 
 function knockOut(p) {
   if (p.fall >= 0) return;
-  p.fall = 0; p.cracked = false; p.alive = true; // alive stays true until the fall ends, so we can draw it
+  p.fall = 0; p.cracked = false; p.outAt = playT; p.alive = true; // alive stays true until the fall ends, so we can draw it
   sfx.fall();
   if (!p.bot) net.send(p.pid, { t: 'out' });
   const key = roundKey;
@@ -542,7 +597,7 @@ const api = {
   send: (p, m) => { if (!p.bot) net.send(p.pid, m); },
   shake: k => { if (!REDUCED) shake = Math.max(shake, k); },
   shakeOf: p => (!p.connected || performance.now() - p.in.t > STALE_MS) ? 0 : p.in.s,
-  solo, get G() { return G; }, get phase() { return phase; }, get playT() { return playT; }, get paused() { return !!waitingT; },
+  solo, get quick() { return !!run; }, get G() { return G; }, get phase() { return phase; }, get playT() { return playT; }, get paused() { return !!waitingT; },
 };
 
 /* ---------- rendering ---------- */
@@ -550,6 +605,19 @@ let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, s: 1 }, lastDraw = -1e9;
 function resize() { lastDraw = -1e9; dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
 addEventListener('resize', resize); resize();
 
+const labels = new Map(); // pid -> how far a name tag has been lifted clear of its neighbours
+function nameTags(tags) {
+  const placed = phase === 'lobby' || !cur().badge ? [] : tags.map(q => ({ ...cur().badge(players.get(q.pid)), pid: q.pid }));
+  for (const q of tags) { // front to back is already sorted, so tags lift away from the crowd
+    let up = 0;
+    if (!q.fixed) for (let i = 0; i < 4; i++) { const hit = placed.find(o => (o.pid ? o.pid !== q.pid : true) && Math.abs(o.x - q.x) < (o.w + q.w) / 2 + 2 && Math.abs(o.y - (q.y - up)) < 31); if (!hit) break; up = q.y - hit.y + 32; if (up > 84 || up < 0) { up = Math.max(0, Math.min(84, up)); break; } }
+    const was = labels.get(q.pid) ?? 0, lift = was + (up - was) * .2; labels.set(q.pid, lift);
+    q.y -= lift; placed.push({ x: q.x, y: q.y, w: q.w });
+    g.fillStyle = 'rgba(20,12,44,.78)'; roundRect(q.x - q.w / 2, q.y, q.w, 28, 14); g.fill();
+    g.font = '800 20px Nunito, system-ui'; g.textAlign = 'center'; g.fillStyle = q.c; g.fillText(q.text, q.x, q.y + 20.5, q.w - 14);
+    if (q.lead) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', q.side ? q.x + q.w / 2 + 20 : q.x, q.side ? q.y + 24 : q.y - 5); }
+  }
+}
 function draw(t) {
   const gm = cur(), view = typeof gm.view === 'function' ? gm.view(api) : gm.view, R = gm.eggR || EGG_R;
   const lobbyOpen = phase === 'lobby' && !el.lobby.classList.contains('away');
@@ -583,7 +651,7 @@ function draw(t) {
 
   // eggs, back to front
   const list = [...players.values()].filter(p => p.alive || p.fall >= 0).sort((a, b) => a.y - b.y);
-  const leader = phase !== 'lobby' ? rank()[0] : null;
+  const leader = phase !== 'lobby' ? rank()[0] : null, tags = [];
   for (const p of list) {
     const c = colorOf(p);
     let r = R, alpha = 1, mood = 'calm';
@@ -598,18 +666,18 @@ function draw(t) {
     drawEgg(g, x, y, r, c, { mood, look: vertical ? [p.look[1],-p.look[0]] : p.look, blink: p.blink > 0, squash: Math.min(0.12, sp / 5000) + (p.hitT > 0 ? 0.1 : 0), cracked: p.cracked ? 1 : 0 });
     g.globalAlpha = 1;
     if (p.fall < 0) {
-      g.font = '700 22px Nunito, system-ui'; g.textAlign = 'center';
+      g.font = '800 20px Nunito, system-ui'; g.textAlign = 'center';
       const label = (!p.connected && !p.bot ? '⚠ ' : '') + p.name;
       const w = Math.min(vertical ? 135 : 240, g.measureText(label).width + 18);
       const side = gm.labelSide && !vertical;
       const lx = side ? x + (x > 300 ? -1 : 1) * (r + 16 + w / 2) : x;
       const ly = side ? y - 12 : gm.labelUnder?.(api, p) ? y + r + 10 : y - r - 52; // a game can hang the name under an egg that sits at the top edge
-      g.fillStyle = 'rgba(20,15,12,.8)'; roundRect(lx - w / 2, ly, w, 30, 15); g.fill();
-      g.fillStyle = (phase !== 'lobby' && gm.labelColor?.(api, p)) || c; g.fillText(label, lx, ly + 22, w - 14);
-      if (leader && leader === p && p.score > 0) { g.fillStyle = '#ffc21a'; g.font = '400 30px system-ui'; g.fillText('♛', side ? lx + w / 2 + 20 : p.x, side ? ly + 25 : p.y - r - 58); }
-      if (p.cd > 0 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - p.cd / DASH_CD)); g.stroke(); }
+      tags.push({ pid: p.pid, x: lx, y: ly, w, text: label, side, fixed: side || !!gm.labelUnder?.(api, p), lead: leader === p && p.score > 0, c: (phase !== 'lobby' && gm.labelColor?.(api, p)) || c });
+      const wait = p.bot ? BOT_DASH_CD : DASH_CD;
+      if (p.cd > 0 && p.cd < wait * .97 && phase === 'play') { g.strokeStyle = c; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.cd / wait)); g.stroke(); }
     }
   }
+  nameTags(tags); // after every egg, so no name is ever half hidden
   gm.drawTop?.(api, g, t, vertical);
   if (confetti.length) { // match won: it rains
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -620,10 +688,23 @@ function draw(t) {
     }
   }
 }
+// The band follows the match: it builds through the countdown, drops on Go, and heats up to the finish.
+function music() {
+  if (document.hidden || !$('#gate').hidden) return conduct({});
+  const live = phase === 'play', stopped = !!waitingT || menu.open;
+  const song = phase === 'lobby' ? 'lobby' : phase === 'tour' || phase === 'board' ? 'board' : phase === 'matchEnd' ? 'podium' : game.id;
+  conduct({
+    song, hush: stopped || phase === 'roundEnd',
+    heat: live ? game.heat?.(api) ?? playT / 60 : phase === 'board' && round === run.length - 1 ? .7 : 0,
+    build: phase === 'countdown' && !stopped ? Math.min(1, phaseT / (introT + 3)) : null,
+    freeze: live && !stopped && !!game.hush?.(api),
+  });
+}
 function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
 
 let last = performance.now(), acc = 0, lastHud = 0, previousHud;
 function frame(t) {
+  music();
   if (document.hidden) { last = t; requestAnimationFrame(frame); return; }
   acc += Math.min(0.1, (t - last) / 1000); last = t; // a background tab can't make physics explode
   while (acc >= STEP) { step(STEP); acc -= STEP; }
@@ -635,7 +716,7 @@ function frame(t) {
 document.addEventListener?.('visibilitychange', () => {
   last = performance.now(); acc = 0;
   for (const p of players.values()) p.in = ZERO;
-  if (document.hidden) sizzle(0);
+  if (document.hidden) { sizzle(0); music(); }
   broadcastState();
 });
 
@@ -649,22 +730,23 @@ function renderLobby() {
     ${p.bot ? `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>` : `<span class="st ${!p.connected ? 'off' : p.ready ? 'ok' : ''}">${!p.connected ? 'Lost' : p.ready ? 'Ready' : 'Joined'}</span>${p.connected ? '' : `<button data-kick="${esc(p.pid)}" aria-label="Remove ${esc(p.name)}">✕</button>`}`}</li>`).join('')
     + (open ? `<li class="open">${ps.length ? `Room for ${open} more` : 'Scan the code with a phone to join'}</li>` : '');
   el.count.textContent = `${ps.length}/${MAX_PLAYERS}`;
-  if (targetAuto && phase === 'lobby') { target = active().length >= 6 ? 2 : 3; el.target.textContent = `First to ${target}`; }
-  if (!el.games.firstChild) el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
+  if (targetAuto && phase === 'lobby') { target = active().length >= 6 ? 2 : 3; }
+  el.target.textContent = picked === 'party' ? `${partyLen} games` : `First to ${target}`;
+  if (!el.games.firstChild) el.games.innerHTML = GAME_LIST.map(([id, name]) => `<button data-g="${id}" class="${MIXES[id] ? 'mix' : ''}"><i>${sprite(id)}</i>${esc(name)}</button>`).join('');
   for (const button of document.querySelectorAll('#games button')) {
     const selected = button.dataset.g === picked;
     button.classList.toggle('on', selected);
     button.setAttribute('aria-pressed', String(selected));
   }
-  el.blurb.textContent = picked === 'shuffle' ? 'Play all eight games in random order before any repeats.' : GAMES[picked].blurb;
+  el.blurb.textContent = picked === 'party' ? `${partyLen} different games. Every place scores points, and the last game counts double.` : picked === 'shuffle' ? 'Play all eight games in random order before any repeats.' : GAMES[picked].blurb;
   const n = active().length;
   el.start.disabled = n < 2;
   el.bot.disabled = players.size >= MAX_PLAYERS;
   el.hint.textContent = n === 1 ? 'One more player needed. Invite a friend or add a bot.' : '';
 }
 function renderScore() {
-  el.score.hidden = phase === 'lobby' || phase === 'matchEnd';
-  el.score.innerHTML = [...players.values()].filter(p => !p.temp && (!p.spectator || p.score)).map(p => `<div class="chip ${p.alive && p.fall < 0 ? '' : 'out'}" style="--c:${colorOf(p)}"><i></i>${esc(p.name)}<span class="pips">${Array.from({ length: target }, (_, i) => `<b class="${i < p.score ? 'on' : ''}"></b>`).join('')}</span></div>`).join('');
+  el.score.hidden = ['lobby', 'matchEnd', 'tour', 'board'].includes(phase);
+  el.score.innerHTML = [...players.values()].filter(p => !p.temp && (!p.spectator || p.score)).map(p => `<div class="chip ${p.alive && p.fall < 0 ? '' : 'out'}" style="--c:${colorOf(p)}"><i></i>${esc(p.name)}${run ? `<strong>${p.score}</strong>` : `<span class="pips">${Array.from({ length: target }, (_, i) => `<b class="${i < p.score ? 'on' : ''}"></b>`).join('')}</span>`}</div>`).join('');
 }
 function renderHud() {
   const h = phase === 'play' ? game.hud?.(api) : null;
@@ -676,8 +758,21 @@ function renderHud() {
 function banner(big, small = '') {
   el.banner.hidden = false;
   el.banner.innerHTML = `${esc(big)}${small ? `<small>${esc(small)}</small>` : ''}`;
+  el.banner.classList.remove('intro');
   el.banner.classList.toggle('long', String(big).length > 12);
   el.banner.style.animation = 'none'; void el.banner.offsetWidth; el.banner.style.animation = '';
+}
+// The title card before a new game: its cover, its name and how to win.
+function intro() {
+  banner(game.name, practice?.intro || (run && game.quick) || game.blurb);
+  el.banner.classList.add('intro');
+  const last = run && round === run.length;
+  el.banner.insertAdjacentHTML('afterbegin', `<div class="art">${cover(game.id)}</div>${run ? `<em${last ? ' class="final"' : ''}>${last ? 'Last game: double points' : `Game ${round} of ${run.length}`}</em>` : ''}`);
+}
+let noteTimer;
+function note(text) { // a short message during a match
+  toast(text); el.toast.classList.add('live'); clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { el.toast.classList.remove('live'); hideToast(); }, 3200);
 }
 const hideBanner = () => { el.banner.hidden = true; };
 function toast(s) { el.toast.textContent = s; el.toast.hidden = false; }
@@ -686,13 +781,27 @@ const hideToast = () => { el.toast.hidden = true; };
 el.bot.onclick = () => { if (addBot()) { sfx.join(); renderLobby(); broadcastState(); maybeAutoStart(); } };
 el.list.onclick = e => { const id = e.target.dataset?.kick; if (id) { players.delete(id); renderLobby(); broadcastState(); } };
 el.games.onclick = e => { const id = e.target.closest('[data-g]')?.dataset.g; if (id) setPicked(id); };
-el.target.onclick = () => { targetAuto = false; target = target === 1 ? 2 : target === 2 ? 3 : target === 3 ? 5 : 1; el.target.textContent = `First to ${target}`; broadcastState(); };
+el.target.onclick = () => {
+  if (picked === 'party') { partyLen = LENGTHS[(LENGTHS.indexOf(partyLen) + 1) % LENGTHS.length]; renderLobby(); return; }
+  targetAuto = false; target = target === 1 ? 2 : target === 2 ? 3 : target === 3 ? 5 : 1; el.target.textContent = `First to ${target}`; broadcastState(); };
 el.start.onclick = () => canStart() && startMatch();
 const muteIcon = () => { el.mute.innerHTML = icon(isMuted() ? 'muted' : 'volume'); el.mute.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Mute sound'); };
 el.mute.onclick = () => { setMuted(!isMuted()); muteIcon(); };
 muteIcon();
+const musicIcon = () => { $('#music').innerHTML = icon(musicOn() ? 'music' : 'nomusic'); $('#music').setAttribute('aria-label', musicOn() ? 'Turn music off' : 'Turn music on'); };
+$('#music').onclick = () => { setMusic(!musicOn()); musicIcon(); };
+musicIcon();
+// Leaving a match: pause first, then ask.
+function openMenu() {
+  if (menu.open || $('#quit').hidden) return;
+  sizzle(0); menu.showModal(); broadcastState();
+}
+$('#quit').onclick = openMenu;
+$('#resume').onclick = () => menu.close();
+menu.onclose = () => { last = performance.now(); acc = 0; broadcastState(); };
+$('#toRoom').onclick = () => { menu.close(); toLobby(); };
 $('#fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch {} };
-addEventListener('keydown', e => { if (e.key === 'm') el.mute.click(); if (e.key === 'f') $('#fs').click(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.open) { openMenu(); if (menu.open) e.preventDefault(); } if (e.key === 'n') $('#music').click(); if (e.key === 'm') el.mute.click(); if (e.key === 'f') $('#fs').click(); });
 addEventListener('pointerdown', unlockAudio);
 addEventListener('keydown', unlockAudio);
 
@@ -751,6 +860,7 @@ if (solo) {
   }
 }
 requestAnimationFrame(frame);
+loadArt(['shells', 'pan']); // the lobby's own art first
 // for automated tests
-window.__game = { players, api, GAMES, get phase() { return phase; }, get game() { return game; }, get G() { return G; }, setPicked, startMatch, toLobby, addBot,
+window.__game = { players, api, GAMES, get phase() { return phase; }, get game() { return game; }, get G() { return G; }, setPicked, startMatch, toLobby, addBot, get partyRun() { return run; }, get round() { return round; }, artLeft,
   run(sec) { for (let i = 0; i < sec * 60; i++) step(STEP); } };

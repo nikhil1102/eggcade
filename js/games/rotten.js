@@ -6,7 +6,7 @@ const HIDE = 4, TIME = 22, INCUBATE = 2, REVEAL = 3.2, GREEN = '#9bd12e';
 const fresh = c => c.eggs().filter(p => !p.rot);
 
 function spoil(c, p) {
-  p.rot = true; p.rotT = INCUBATE;
+  p.rot = true; p.rotT = INCUBATE; p.rotAt = c.playT; // and no phone sound: it would give them away
   c.send(p, { t: 'fx', text: 'You got spoiled! Pass it on', buzz: [90, 50, 90] });
   c.G.pulse = 1; c.sfx.fall(); c.sync();
 }
@@ -53,6 +53,9 @@ export default {
   speed(c, p) { return p.rot ? 0.9 : 1; }, // rotten eggs are a touch slower, too little to spot, enough to give the fresh a chance
   contain(c, eggs) { c.wallCircle(eggs, R0); },
   over(c) { return c.G.done; },
+  // Spoiled later ranks higher. The first rotten egg is judged on how much of the room it got.
+  rank(c, p) { const G = c.G, n = c.eggs().length; return p === G.zero ? (c.eggs().filter(q => q.rot).length - 1) / Math.max(1, n - 1) * c.playT : p.rot ? p.rotAt : 1e9; },
+  heat: c => c.G.stage === 'hide' ? 0 : c.G.time < 6 ? 1 : c.eggs().filter(p => p.rot).length / Math.max(1, c.eggs().length) * .7,
   nobody: 'Everyone went off!',
   hud(c) {
     const G = c.G, eggs = c.eggs(), bad = eggs.filter(p => p.rot).length;

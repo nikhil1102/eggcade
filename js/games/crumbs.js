@@ -1,4 +1,5 @@
 import { R0, ringPlace, drawPan, seek, clock } from './pan.js';
+import { art, stage, prop, turnFrame } from '../art3d.js';
 
 const TIME = 45, MAX_CRUMBS = 45;
 
@@ -52,17 +53,22 @@ export default {
     const eggs = c.eggs(), top = Math.max(0, ...eggs.map(p => p.crumbs));
     return top > 0 ? eggs.filter(p => p.crumbs === top) : [];
   },
+  rank: (c, p) => p.crumbs,
+  heat: c => c.G.time < 10 ? 1 : (TIME - c.G.time) / 70,
   nobody: 'Nobody grabbed a crumb!',
   hud(c) { return clock(c.G.time); },
   draw(c, g, t) {
     drawPan(g, t);
     for (const k of c.G.crumbs) {
       const gold = k.v > 1, r = gold ? 13 + Math.sin(t / 150 + k.seed) * 2 : 7;
+      g.fillStyle = 'rgba(8,3,26,.32)'; g.beginPath(); g.ellipse(k.x + 2, k.y + r * .7, r, r * .4, 0, 0, 7); g.fill();
       if (gold) { g.fillStyle = 'rgba(255,194,26,.25)'; g.beginPath(); g.arc(k.x, k.y, r + 10, 0, 7); g.fill(); }
+      if (prop(g, gold ? 'gold' : 'crumb', k.x, k.y - (gold ? 4 : 0), gold ? r / 13 : 1, gold ? t / 90 : k.seed * 1.3)) continue;
       g.fillStyle = gold ? '#ffc21a' : '#e0a85a'; g.strokeStyle = gold ? '#fff6e6' : '#8a5a20'; g.lineWidth = gold ? 3 : 2;
       g.beginPath(); g.ellipse(k.x, k.y, r, r * 0.85, k.seed, 0, 7); g.fill(); g.stroke();
     }
   },
+  badge: p => ({ x: p.x + 36, y: p.y - 44, w: 40 }), // name tags keep clear of the count
   drawTop(c, g) {
     g.textAlign = 'center'; g.font = '700 22px Nunito, system-ui';
     for (const p of c.eggs()) {

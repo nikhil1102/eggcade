@@ -11,7 +11,7 @@ function give(c) {
     if (!free.length) break;
     const h = free[Math.floor(Math.random() * free.length)], f = fuseFor(eggs.length);
     G.peppers.push({ holder: h, fuse: f, total: f, from: null, guard: 0, grace: 2.4 });
-    c.send(h, { t: 'buzz', p: [60, 40, 60] });
+    c.send(h, { t: 'buzz', p: [60, 40, 60], s: 'hot' });
   }
   c.sfx.beep(true); c.sync();
 }
@@ -48,7 +48,7 @@ export default {
       // Give late catches a chance, with a fixed budget for the entire fuse.
       const extra = Math.min(k.grace, Math.max(0, 1.2 - k.fuse));
       k.fuse += extra; k.grace -= extra;
-      c.sfx.dash(); c.send(to, { t: 'buzz', p: [60, 40, 60] }); c.sync();
+      c.sfx.dash(); c.send(to, { t: 'buzz', p: [60, 40, 60], s: 'hot' }); c.sync();
       break;
     }
   },
@@ -77,6 +77,8 @@ export default {
     const left = c.eggs().length, live = c.G.peppers.length; // no countdown: not knowing when it pops is the game
     return `${left} left<small>${live > 1 ? `${live} peppers burning` : live ? 'Pepper burning' : 'Get ready'}</small>`;
   },
+  rank: (c, p) => p.outAt ?? 1e9,
+  heat(c) { const n = Math.max(2, c.players.size); return (n - c.eggs().length) / (n - 1) + c.playT / 120; }, // never the fuse: that stays a secret
   mood(c, p) { return holds(c.G, p) ? 'scared' : null; },
   status(c, p) {
     if (!p.alive || p.fall >= 0) return { big: 'Burned! Cheer them on' };

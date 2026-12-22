@@ -1,4 +1,5 @@
 import { rr, clock } from './pan.js';
+import { art, stage, prop, turnFrame } from '../art3d.js';
 
 // Chef's Looking. Race across the counter while the chef's back is turned. When the chef turns round,
 // any egg still moving is caught and sent back to the start. First egg over the line wins.
@@ -10,10 +11,15 @@ function turn(c, mode) {
   const G = c.G; G.mode = mode; G.t = 0;
   if (mode === 'go') { G.len = 1.2 + Math.random() * 1.8; c.sfx.beep(true); }
   else if (mode === 'warn') { G.len = WARN; c.sfx.beep(false); for (const p of c.eggs()) { c.send(p, { t: 'buzz', p: [70] }); p.react = Math.random() < 0.16 ? 0.5 + Math.random() * 0.5 : Math.random() * 0.3; } }
-  else { G.len = 1.5 + Math.random() * 1.3; c.sfx.bonk(0.6); }
+  else { G.len = 1.5 + Math.random() * 1.3; c.sfx.brake(); }
   c.sync();
 }
 
+function note(g, t, quiet) { // he hums while his back is turned
+  if (quiet) return;
+  const u = (t / 1300) % 1;
+  g.fillStyle = '#fff6e6'; g.globalAlpha = Math.sin(u * Math.PI); g.font = '700 38px system-ui'; g.textAlign = 'center'; g.fillText('♪', -92 + Math.sin(t / 200) * 8, -60 - u * 70); g.globalAlpha = 1;
+}
 function drawChef(g, t, G, vertical) {
   const x = HW + 96, look = G.mode === 'look', warn = G.mode === 'warn';
   const face = look ? 1 : warn ? Math.min(1, G.t / WARN) : 0; // 0 = back turned, 1 = staring at the eggs
@@ -24,6 +30,7 @@ function drawChef(g, t, G, vertical) {
     g.scale(.85,.85);
     g.beginPath(); g.rect(-160,-160,320,125+160); g.clip();
   } else g.translate(x,10+bob);
+  if (prop(g, 'chefman', 0, 0, 1, Math.min(12, face * 12))) { note(g, t, look || warn); g.restore(); return; }
   g.fillStyle = '#f3ecd8'; rr(g, -70, 40, 140, 190, 50); g.fill();                   // coat
   g.fillStyle = '#d9d0b8'; for (const y of [90, 130, 170]) { g.beginPath(); g.arc(face > 0.5 ? -20 : 0, y, 6, 0, 7); g.fill(); }
   g.fillStyle = face > 0.5 ? '#f2b98a' : '#8a5a34'; g.beginPath(); g.arc(0, 0, 62, 0, 7); g.fill(); // face, or the back of the head
@@ -37,7 +44,7 @@ function drawChef(g, t, G, vertical) {
   }
   g.fillStyle = '#fff'; rr(g, -52, -78, 104, 36, 10); g.fill();                         // hat
   for (const [hx, hr] of [[-36, 34], [0, 42], [36, 34]]) { g.beginPath(); g.arc(hx, -104, hr, 0, 7); g.fill(); }
-  if (!look && !warn) { g.fillStyle = '#fff6e6'; g.font = '700 34px system-ui'; g.textAlign = 'center'; g.fillText('♪', -86 + Math.sin(t / 200) * 8, -70 - (t / 20) % 40); }
+  note(g, t, look || warn);
   g.restore();
 }
 
@@ -58,7 +65,7 @@ export default {
       for (let i = 0; i < 14; i++) c.puff(p.x, p.y, i % 2 ? '#ff5a4e' : '#fff6e6', 300);
       say(G, p.x, p.y - 60, `${p.name} moved!`, '#ff5a4e');
       p.x = START; p.vx = p.vy = 0; c.sfx.fall(); c.shake(8);
-      c.send(p, { t: 'fx', text: 'Caught! Back to the start', buzz: [120, 60, 120] });
+      c.send(p, { t: 'fx', text: 'Caught! Back to the start', buzz: [120, 60, 120], s: 'caught' });
     }
     const first = eggs.filter(p => p.x >= FINISH).sort((a, b) => b.x - a.x)[0];
     if (first) G.done = [first];
@@ -66,6 +73,9 @@ export default {
   },
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done; },
+  rank: (c, p) => p.x,
+  heat: c => Math.max(0, ...c.eggs().map(p => (p.x - START) / (FINISH - START))),
+  hush: c => c.G.mode === 'look', // musical statues: the band stops dead when the chef looks
   mood(c, p) { return c.G.mode === 'look' ? 'scared' : null; },
   hud(c) { const G = c.G; return `<b style="color:${G.mode === 'go' ? '#3df2a0' : '#ff5a4e'}">${G.mode === 'go' ? 'GO!' : 'FREEZE!'}</b><small>${clock(G.time)}</small>`; },
   status(c, p) { return c.G.mode === 'go' ? { big: 'GO! Tilt to run' } : { big: 'FREEZE! Hold still', hot: true }; },
@@ -73,11 +83,14 @@ export default {
     const G = c.G, stop = G.mode !== 'go';
     g.save();
     if (vertical) g.rotate(-Math.PI/2);
-    g.fillStyle = '#3b2a4f'; rr(g, -HW - 26, -HH - 26, HW * 2 + 52, HH * 2 + 52, 34); g.fill();
+    const real = stage(g, 'chef');
+    if (!real) { g.fillStyle = '#3b2a4f'; rr(g, -HW - 26, -HH - 26, HW * 2 + 52, HH * 2 + 52, 34); g.fill(); }
     g.save(); rr(g, -HW, -HH, HW * 2, HH * 2, 18); g.clip();
+    if (!real) {
     for (let x = -HW, i = 0; x < HW; x += 90, i++) for (let y = -HH, j = 0; y < HH; y += 90, j++) { g.fillStyle = (i + j) % 2 ? '#efe6cf' : '#d8ccb0'; g.fillRect(x, y, 90, 90); } // kitchen tiles
     g.fillStyle = 'rgba(61,242,160,.22)'; g.fillRect(-HW, -HH, START + 50 + HW, HH * 2);            // start strip
     for (let y = -HH, j = 0; y < HH; y += 30, j++) for (let k = 0; k < 2; k++) { g.fillStyle = (j + k) % 2 ? '#15112b' : '#fff'; g.fillRect(FINISH + k * 30, y, 30, 30); } // finish line
+    }
     if (stop) { g.fillStyle = `rgba(255,60,50,${G.mode === 'look' ? 0.2 + 0.06 * Math.sin(t / 90) : 0.1})`; g.fillRect(-HW, -HH, HW * 2, HH * 2); }
     g.restore();
     g.strokeStyle = stop ? '#ff5a4e' : '#3df2a0'; g.lineWidth = 10; rr(g, -HW, -HH, HW * 2, HH * 2, 18); g.stroke();

@@ -1,5 +1,6 @@
 import { shuffled } from '../shared.js';
 import { rr } from './pan.js';
+import { art, stage, prop, turnFrame } from '../art3d.js';
 
 // Egg Curling. One at a time, each player slides their egg down the counter toward a plate.
 // Two swings: the first locks the aim, the second locks the power. Eggs knock each other about. Closest to the middle wins.
@@ -25,7 +26,7 @@ function next(c) {
     const best = G.live.slice().sort((a, b) => dist(a) - dist(b))[0], hit = best && dist(best) < 70 && Math.random() < 0.6;
     G.bot = { at: 0.8 + Math.random() * 0.9, aim: (hit ? Math.atan2(best.y, best.x - OX) : 0) + gauss() * 0.045, power: clamp((hit ? 0.8 : 0.62) + gauss() * 0.09, 0, 1) };
   }
-  c.send(p, { t: 'buzz', p: [20, 40, 20] }); c.sfx.pick(); c.sync();
+  c.send(p, { t: 'buzz', p: [20, 40, 20], s: 'turn' }); c.sfx.pick(); c.sync();
 }
 function lockAim(c) { const G = c.G; G.stage = 'power'; G.t = 0; c.sfx.pick(); c.sync(); }
 function launch(c) {
@@ -90,7 +91,7 @@ export default {
       }
       for (const p of [...G.live]) if (Math.abs(p.y) > HH + 6 || p.x > HW + 6 || p.x < -HW - 6) { // over the edge of the counter
         G.live.splice(G.live.indexOf(p), 1); say(G, clamp(p.x, -HW + 90, HW - 90), clamp(p.y, -HH + 40, HH - 20), `${p.name} fell off!`, '#ff5a4e');
-        c.send(p, { t: 'fx', text: 'Off the edge!', buzz: [120, 60, 120] }); c.knockOut(p);
+        c.send(p, { t: 'fx', text: 'Off the edge!', buzz: [120, 60, 120], s: 'caught' }); c.knockOut(p);
       }
       G.rest = moving ? 0 : G.rest + dt;
       if (G.rest > 0.5) next(c);
@@ -98,6 +99,8 @@ export default {
   },
   contain(c, eggs) { if (c.phase === 'lobby') c.wallRect(eggs, HW, HH); }, // in the lobby eggs roll about on the counter
   over(c) { return c.G.done; },
+  rank: (c, p) => c.G.live.includes(p) ? -dist(p) : -1e4,
+  heat: c => Math.max(0, c.G.idx) / c.G.order.length * .8,
   labelUnder(c, p) { return p.y < -HH - 40; }, // eggs waiting on the shelf: keep their names clear of the scoreboard
   nobody: 'Nobody stayed on the counter!',
   hud(c) {
@@ -121,6 +124,7 @@ export default {
   mood(c, p) { const G = c.G; return G.stage === 'score' && p === G.best ? 'win' : G.cur === p && G.stage !== 'slide' ? 'dash' : null; },
   draw(c, g, t) {
     const G = c.G;
+    if (!stage(g, 'curling')) {
     g.fillStyle = '#3d3157'; rr(g, -HW - 30, -HH - 150, HW * 2 + 60, HH * 2 + 180, 36); g.fill();           // cabinet
     const top = g.createLinearGradient(0, -HH, 0, HH); top.addColorStop(0, '#dfeaf2'); top.addColorStop(1, '#b9cbdb');
     g.fillStyle = top; rr(g, -HW, -HH, HW * 2, HH * 2, 20); g.fill();                                       // marble counter
@@ -133,6 +137,7 @@ export default {
     g.restore();
     g.strokeStyle = '#7f95ad'; g.lineWidth = 8; rr(g, -HW, -HH, HW * 2, HH * 2, 20); g.stroke();
     g.fillStyle = 'rgba(21,17,43,.35)'; rr(g, -HW, -HH - 120, HW * 2, 84, 16); g.fill();                    // the shelf where eggs wait
+    }
     if (G.cur && (G.stage === 'aim' || G.stage === 'power')) {
       const a = G.stage === 'aim' ? aimAt(G.t) : G.aim, locked = G.stage === 'power';
       g.save(); g.translate(OX, 0); g.rotate(a);                                                            // the aim line sweeps until it is locked

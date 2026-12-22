@@ -47,6 +47,7 @@ class Eggcade(unittest.TestCase):
         page.goto(BASE + ("host.html?local=1" if local else "host.html"))
         page.wait_for_function("!!window.__joinUrl")
         page.click("#open")
+        page.evaluate("__game.setPicked('rumble')")  # the lobby opens on Party Mode; these tests are about single games
         return page
 
     def join(self, h, name="Sam", init=""):

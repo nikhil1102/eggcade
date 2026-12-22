@@ -3,10 +3,13 @@ import { LOCAL, joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
 import { paintSprites, paintIcons } from './icons.js';
 import { setupCard } from './results.js';
+import { unlockAudio, sfx, isMuted, setMuted } from './audio.js';
+import { ordinal } from './party.js';
 paintIcons();
 paintSprites();
 
 const $ = s => document.querySelector(s);
+try { navigator.audioSession.type = 'ambient'; } catch {} // mix with whatever music the phone is already playing
 const qs = new URLSearchParams(location.search);
 // Accessing the storage object itself can throw in privacy-restricted browsers.
 const store = {
@@ -44,6 +47,7 @@ $('#joinForm').addEventListener('submit', e => {
   store.set('yolk-name', ui.name.value.trim());
   store.set('yolk-room', code, 'sessionStorage');
   ui.joinErr.hidden = true;
+  unlockAudio(); // phones only allow sound that starts from a tap
   keepAwake();
   connect(code);
   if (!net) return;
@@ -112,6 +116,7 @@ function dial() {
     if (m.t === 'you' && !accepted) {
       health.finish('ok');
       health.monitor(attempt.ctl?.peerConnection, LOCAL);
+      if (!joined) sfx.voice(m.voice);
       accepted = joined = true;
       clearDeadline();
       setWait(null);
@@ -162,10 +167,35 @@ $('#retryBtn').onclick = dial;
 $('#leaveBtn').onclick = () => {
   health.finish('cancel');
   clearDeadline();
-  net?.send({ t: 'bye' });
-  disconnect(); joined = false; setWait(null); show('join'); ui.room.focus();
-  $('#scanBtn').hidden = $('#joinHint').hidden = false;
+  leave(); ui.room.focus();
 };
+// Say goodbye, then hang up a moment later so the message gets out. The screen gives the egg to a bot.
+function leave() {
+  const old = accepted ? net : null;
+  if (old) { old.send({ t: 'bye' }); net = null; setTimeout(() => old.destroy(), 400); }
+  clearDeadline();
+  disconnect(); joined = false; st = { phase: 'lobby' }; setWait(null); show('join');
+  $('#scanBtn').hidden = $('#joinHint').hidden = false;
+}
+
+/* ---------- menu: the way out, plus controls you may need mid-game ---------- */
+const menu = $('#menu');
+$('#menuBtn').onclick = () => { paintMenu(); menu.showModal(); };
+$('#closeMenu').onclick = () => menu.close();
+function paintMenu() {
+  $('#menuMode').textContent = mode === 'tilt' ? 'Use joystick' : 'Use tilt';
+  $('#menuCal').hidden = mode !== 'tilt';
+  $('#menuSound').textContent = `Phone sounds: ${isMuted() ? 'off' : 'on'}`;
+  $('#menuSound').setAttribute('aria-pressed', String(!isMuted()));
+  $('#soundHint').hidden = isMuted();
+  $('#endMatch').hidden = !st.boss || st.phase === 'lobby';
+}
+$('#menuMode').onclick = () => { menu.close(); ui.mode.click(); };
+$('#menuCal').onclick = () => { menu.close(); $('#calBtn').click(); };
+$('#menuSound').onclick = () => { setMuted(!isMuted()); unlockAudio(); sfx.voice(me.voice); paintMenu(); };
+$('#endMatch').onclick = () => { menu.close(); net?.send({ t: 'lobby' }); };
+$('#quitBtn').onclick = () => { menu.close(); leave(); };
+$('#skipBtn').onclick = () => net?.send({ t: 'skip' });
 
 function onMsg(m) {
   switch (m.t) {
@@ -181,6 +211,7 @@ function onMsg(m) {
     case 'st':
       if (st.phase !== m.phase) {
         noteUntil = 0;
+        phaseSound(m);
         if (m.phase === 'matchEnd' || st.phase === 'matchEnd') setupCard($('#saveResult'), m.result);
       }
       st = m;
@@ -191,12 +222,20 @@ function onMsg(m) {
       }
       render();
       break;
-    case 'hit': buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
-    case 'out': buzz([120, 60, 200]); break;
-    case 'fx': if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
-    case 'buzz': buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'hit': sfx.bonk(m.k); buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'out': sfx.fall(); sfx.crack(); buzz([120, 60, 200]); break;
+    case 'fx': cue(m.s); if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'buzz': cue(m.s); buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'full': failJoin('This game is full (8 eggs). Wait for the next one!', 'full'); break;
   }
+}
+// iPhones can't vibrate from a web page, so hits and turns are also heard. The screen names the sound;
+// a message without one stays silent, because some are secrets (being spoiled in Rotten Egg).
+const cue = s => { if (['turn', 'caught', 'hot'].includes(s)) sfx[s](); };
+function phaseSound(m) {
+  if (m.phase === 'roundEnd' && m.won) sfx.win();
+  else if (m.phase === 'board' && m.party?.gain) setTimeout(sfx.points, 900); // as the numbers count up on the screen
+  else if (m.phase === 'matchEnd' && m.won) sfx.champion();
 }
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 
@@ -208,7 +247,9 @@ function render() {
   const w = s.winners || [], won = !!s.won, who = w.length > 2 ? `${w.length} players` : joinNames(w), verb = w.length > 1 ? 'win' : 'wins';
   ui.lobbyBar.hidden = s.phase !== 'lobby';
   ui.endBar.hidden = s.phase !== 'matchEnd';
-  ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
+  $('#againBtn').textContent = s.party ? 'New party' : 'Rematch';
+  $('#skipBar').hidden = !(s.boss && (s.phase === 'tour' || (s.phase === 'board' && s.party?.next)));
+  ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'board' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
   ui.ready.classList.toggle('on', !!s.ready);
   ui.ready.textContent = s.ready ? 'Ready ✓' : "I'm ready";
   ui.start.hidden = !s.canStart;
@@ -229,24 +270,28 @@ function render() {
   ui.pad.classList.toggle('joystick', !ui.stick.hidden);
   ui.motion.hidden = !playing || !(needsPermission() && !motionOk); // iPhone that hasn't allowed motion yet
   let status = '', big = 'Tap to dash';
+  const pt = s.party, tally = pt ? `${s.score} point${s.score === 1 ? '' : 's'}` : `${s.score}/${s.target} wins`;
   if (s.phase === 'lobby') { status = s.count ? `${s.count} egg${s.count === 1 ? '' : 's'} · ${s.game}` : 'Connecting…'; big = mode === 'stick' ? 'Drag left side · tap right to dash' : 'Tilt to roll · tap to dash'; }
   else if (s.phase === 'countdown') { status = s.game || `Round ${s.round}`; big = s.tip || 'Get ready…';
     if (mode === 'stick') big = big.replace('Tilt to roll', 'Drag to roll').replace('Tilt to run', 'Drag to run'); }
   else if (s.phase === 'play') {
-    status = s.status || `${s.score}/${s.target} wins`;
+    status = s.status || tally;
     big = s.spectator ? 'You\'re in next round' : shaking() ? (motionOk ? 'SHAKE!' : 'TAP FAST!') : s.big || (s.alive ? 'Tap to dash' : 'Cracked! Cheer them on');
   }
-  else if (s.phase === 'roundEnd') { status = `${s.score}/${s.target} wins`; big = won ? 'You won the round!' : who ? `${who} ${verb} the round` : 'Nobody takes it!'; }
+  else if (s.phase === 'roundEnd') { status = tally; big = won ? 'You won the round!' : who ? `${who} ${verb} the round` : 'Nobody takes it!'; }
   else if (s.phase === 'matchEnd') { status = won ? 'Champion' : s.place ? `#${s.place}` : 'Results'; big = won ? 'You win! 🏆' : `${who} ${verb}`; }
+  else if (s.phase === 'tour') { status = 'Party Mode'; big = `${pt?.of} games. Look up!`; }
+  else if (s.phase === 'board' && pt) { status = tally; big = pt.gain == null || s.spectator ? 'You’re in next game' : `${pt.place ? ordinal(pt.place) + ' place · ' : ''}+${pt.gain} point${pt.gain === 1 ? '' : 's'}`; }
+  if (s.phase === 'countdown' && pt) status = pt.n === pt.of ? 'Double points!' : `Game ${pt.n} of ${pt.of}`;
   if (s.spectator && live) { status = 'Watching'; big = 'You’re in next round'; }
   if (mode === 'stick' && live) big = big.replace('Tilt to run', 'Drag to run').replace('Hold still', 'Release the joystick');
   if (live && s.controls === 'swing' && !motionOk) big = big.replace(/^Swing/, 'Tap').replace('swing again', 'tap again').replace(' · or tap', '');
-  if (s.waiting || s.paused) {
+  if (s.waiting || s.paused || s.menu) {
     status = 'Paused';
-    big = s.paused ? 'Bring the big screen back' : `Waiting for ${s.waitFor ? `the ${s.waitFor}` : 'players'} to reconnect`;
+    big = s.menu ? 'Paused on the big screen' : s.paused ? 'Bring the big screen back' : `Waiting for ${s.waitFor ? `the ${s.waitFor}` : 'players'} to reconnect`;
   }
   ui.status.textContent = status;
-  if (s.waiting || s.paused || performance.now() >= noteUntil) ui.big.textContent = big;
+  if (s.waiting || s.paused || s.menu || performance.now() >= noteUntil) ui.big.textContent = big;
   if (s.phase === 'countdown') calibrate(); // start every round from a comfortable neutral
 }
 
@@ -270,6 +315,7 @@ async function askMotion() {
 const MOTION_HELP = { insecure: 'Motion needs a secure (https) link.', denied: 'This iPhone has motion switched off for this page. Close this tab, open the link again and tap Allow.', blocked: 'This browser blocked motion. Open the link in Safari.' };
 
 $('#tiltBtn').onclick = async () => {
+  unlockAudio();
   const r = await askMotion();
   if (r === 'granted') { mode = 'tilt'; store.set('yolk-mode', mode); startControls(); }
   else { mode = 'stick'; startControls(); flashNote(MOTION_HELP[r] + ' Using the joystick for now.'); } // not saved, so next time asks again
@@ -277,9 +323,10 @@ $('#tiltBtn').onclick = async () => {
 $('#motionBtn').onclick = async e => {
   e.stopPropagation();
   const r = await askMotion();
-  flashNote(r === 'granted' ? 'Shaking is on!' : MOTION_HELP[r]);
+  flashNote(r === 'granted' ? 'Motion is on!' : MOTION_HELP[r]);
 };
-$('#stickBtn').onclick = () => useStick();
+$('#stickBtn').onclick = () => { unlockAudio(); useStick(); };
+addEventListener('pointerup', unlockAudio); // back from a call or another app: the next tap wakes the sound
 function useStick(msg) { mode = 'stick'; store.set('yolk-mode', mode); startControls(); if (msg) flashNote(msg); }
 let noteUntil = 0;
 function flashNote(t, ms = 4500) { ui.big.textContent = t; noteUntil = performance.now() + ms - 50; setTimeout(render, ms); }
@@ -320,7 +367,7 @@ function sendSwing(power, motion) {
   if (!net || now < sw.until || st.phase !== 'play') return;
   sw.until = now + 380; // one swing at a time
   net.send({ t: 'swing', p: +power.toFixed(2), m: motion ? 1 : 0 });
-  mood = 'dash'; moodUntil = now + 300; buzz(12);
+  mood = 'dash'; moodUntil = now + 300; sfx.whoosh(); buzz(12);
 }
 
 function listenMotion() {
@@ -377,7 +424,7 @@ function dash() {
   if (now < cdUntil || !net) return;
   const s = st; if (!(s.phase === 'play' || s.phase === 'lobby') || !s.alive) return;
   cdUntil = now + 1200; mood = 'dash'; moodUntil = now + 350;
-  net.send({ t: 'dash' }); buzz(15);
+  net.send({ t: 'dash' }); sfx.dash(); buzz(15);
 }
 
 /* whole screen is the dash button (players watch the TV, not the phone) */
@@ -415,14 +462,14 @@ stage.addEventListener('lostpointercapture', endStick);
 
 $('#readyBtn').onclick = () => {
   if (mode === 'tilt' && needsPermission() && !motionOk && !motionAsk) askMotion();
-  calibrate(); net?.send({ t: 'ready', v: !st.ready });
+  calibrate(); sfx.voice(me.voice); net?.send({ t: 'ready', v: !st.ready });
 };
 $('#startBtn').onclick = () => net?.send({ t: 'start' });
 $('#againBtn').onclick = () => net?.send({ t: 'again' });
 $('#lobbyBtn').onclick = () => net?.send({ t: 'lobby' });
 ui.gameSel.onchange = () => { net?.send({ t: 'pick', id: ui.gameSel.value }); ui.gameSel.blur(); };
 ui.addBot.onclick = () => net?.send({ t: 'bot' });
-ui.emotes.onclick = e => { const b = e.target.closest('[data-e]'); if (b) { net?.send({ t: 'emote', e: +b.dataset.e }); buzz(10); } };
+ui.emotes.onclick = e => { const b = e.target.closest('[data-e]'); if (b) { net?.send({ t: 'emote', e: +b.dataset.e }); sfx.pick(); buzz(10); } };
 
 /* keyboard, for playing or testing on a laptop: arrows or WASD to roll, space to dash or run */
 const keys = new Set();
@@ -434,7 +481,7 @@ addEventListener('blur', releaseControls);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseControls(); });
 const keyAxes = () => { stickV = { x: (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0), y: (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0) }; };
 addEventListener('keydown', e => {
-  if ($('#health').open || (e.target === $('#signal') && e.key === ' ') || !ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
+  if ($('#health').open || menu.open || (e.target === $('#signal') && e.key === ' ') || !ui.pad.classList.contains('on') || e.target.tagName === 'SELECT') return;
   if (e.key === ' ') { e.preventDefault(); if (e.repeat) return; if (st.controls === 'swing' && st.phase !== 'lobby') sendSwing(e.shiftKey ? 0.92 : 0.6, false); else if (st.controls === 'shake' && st.phase !== 'lobby') tapLevel = Math.min(1, tapLevel + 0.22); else dash(); return; }
   if (!/^(Arrow|[wasd]$)/.test(e.key)) return;
   if (mode !== 'stick') { mode = 'stick'; applyMode(); }

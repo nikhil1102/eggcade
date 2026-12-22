@@ -3,7 +3,7 @@ let ac = null, master = null, bus = null, sizzleGain = null, muted = false;
 try { muted = localStorage.getItem('yolk-muted') === '1'; } catch {}
 
 export function unlockAudio() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state !== 'running') ac.resume(); return; } // iPhones also use "interrupted", after a call
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ac = new AC();
@@ -23,6 +23,7 @@ export function unlockAudio() {
   sizzleGain = ac.createGain(); sizzleGain.gain.value = 0;
   src.connect(hp).connect(sizzleGain).connect(master); src.start();
 }
+export const mixer = () => ac && { ac, master }; // the band plays through the same speakers (js/music.js)
 export const isMuted = () => muted;
 export function setMuted(m) {
   muted = m; try { localStorage.setItem('yolk-muted', m ? '1' : '0'); } catch {}
@@ -56,6 +57,8 @@ function claps(dur, vol, delay = 0) {
   }
 }
 
+const VOICES = [[392, 523, 659], [330, 392, 294], [440, 587, 494], [523, 659, 784], [262, 349, 440], [659, 587, 880], [494, 740, 659], [349, 330, 523]];
+
 export const sfx = {
   bonk: (k = 1) => { tone(260 + 120 * Math.random(), 90, 0.14, 'sine', Math.min(0.5, 0.15 + 0.3 * k)); noise(0.05, 900, 2, 0.08 * k); },
   dash: () => noise(0.16, 700, 0.8, 0.09),
@@ -72,5 +75,22 @@ export const sfx = {
   pick: () => tone(700, 1050, 0.06, 'sine', 0.07),
   join: () => { chime(587, 0.13, 0, 0.2); chime(880, 0.13, 0.09, 0.35); },
   win: () => { [523, 659, 784].forEach((f, i) => chime(f, 0.15, i * 0.1, 0.25)); [523, 659, 784, 1047].forEach(f => chime(f, 0.1, 0.32, 0.9)); claps(1.2, 0.12, 0.3); },
+  // every egg colour has its own little voice, the same on the big screen and on its phone
+  voice: (i = 0, vol = 0.2) => { const [a, b, c] = VOICES[i % VOICES.length]; tone(a, b, 0.11, 'triangle', vol); tone(b, c, 0.17, 'triangle', vol, 0.12); tone(b * 2, c * 2, 0.12, 'sine', vol * 0.3, 0.12); },
+  // the reactions: ha-ha, whoosh, claps, oooh
+  emote: i => [
+    () => { for (let k = 0; k < 4; k++) tone(620 - k * 55, 430 - k * 45, 0.1, 'triangle', 0.13, k * 0.12); },
+    () => { noise(0.45, 800, 0.6, 0.2); tone(180, 520, 0.35, 'sine', 0.08); },
+    () => claps(0.7, 0.2),
+    () => { tone(330, 720, 0.4, 'sine', 0.14); tone(334, 727, 0.4, 'triangle', 0.05); },
+  ][i]?.(),
+  turn: () => { chime(784, 0.16, 0, 0.18); chime(1047, 0.16, 0.1, 0.3); },             // it's your go
+  caught: () => { tone(300, 200, 0.16, 'sawtooth', 0.08); tone(220, 90, 0.4, 'sawtooth', 0.09, 0.17); },
+  hot: () => { noise(0.3, 3200, 0.7, 0.16); tone(500, 900, 0.16, 'square', 0.05); },
+  brake: () => { noise(0.16, 1200, 1.5, 0.22); tone(420, 60, 0.2, 'sawtooth', 0.1); },  // the record stops: the chef is looking
+  flip: (n = 0) => { noise(0.05, 1500, 1, 0.1); chime(440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), 0.12, 0.03, 0.3); },
+  count: (n = 0) => tone(500 + n * 45, 560 + n * 45, 0.05, 'triangle', 0.08),
+  swoosh: () => { noise(0.3, 900, 0.6, 0.15); tone(300, 640, 0.22, 'sine', 0.06); },
+  points: () => { chime(784, 0.13, 0, 0.2); chime(988, 0.13, 0.08, 0.2); chime(1319, 0.13, 0.16, 0.45); },
   champion: () => { [523, 523, 659, 784].forEach((f, i) => chime(f, 0.15, i * 0.12, 0.22)); [659, 784, 1047, 1319].forEach(f => chime(f, 0.1, 0.5, 1.4)); claps(3, 0.22, 0.4); },
 };

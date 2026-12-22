@@ -1,3 +1,5 @@
+import { stage } from '../art3d.js';
+
 // Shared bits for the games: the round frying pan, placement and bot steering.
 export const R0 = 430;
 
@@ -27,6 +29,7 @@ export function nearest(p, list) {
 export const clock = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function drawPan(g, t, panR = R0, hot = false) {
+  if (drawPan3d(g, t, panR, hot)) return;
   for (let i = 0; i < 28; i++) { // burner flames peeking under the pan
     const a = i / 28 * Math.PI * 2, f = 0.6 + 0.4 * Math.sin(t / 90 + i * 1.7);
     g.fillStyle = `rgba(80,140,255,${0.25 * f})`;
@@ -51,6 +54,25 @@ export function drawPan(g, t, panR = R0, hot = false) {
   if (hot) { g.strokeStyle = '#ffb36b'; g.lineWidth = 5; g.setLineDash([18, 14]); g.lineDashOffset = -t / 30; g.stroke(); g.setLineDash([]); }
   g.fillStyle = 'rgba(255,220,150,.07)'; g.beginPath(); g.ellipse(-120, -140, 200, 120, -0.5, 0, 7); g.fill();
   g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, R0 + 2, 0, 7); g.stroke();
+}
+
+function drawPan3d(g, t, panR, hot) {
+  const glow = g.createRadialGradient(0, 14, R0 + 20, 0, 14, R0 + 150); // the burner
+  glow.addColorStop(0, 'rgba(90,150,255,.5)'); glow.addColorStop(1, 'rgba(90,150,255,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 14, R0 + 150, 0, 7); g.fill();
+  for (let i = 0; i < 48; i++) {
+    const a = i / 48 * Math.PI * 2, f = .86 + .14 * Math.sin(t / 70 + i * 2.3) + .06 * Math.sin(t / 31 + i);
+    g.save(); g.rotate(a); g.translate(R0 + 46, 0);
+    for (const [w, h, c] of [[13, 52, 'rgba(60,120,255,.55)'], [8, 34, 'rgba(120,205,255,.8)'], [4, 17, 'rgba(245,252,255,.95)']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, -w); g.quadraticCurveTo(h * f * .5, -w, h * f, 0); g.quadraticCurveTo(h * f * .5, w, 0, w); g.fill(); }
+    g.restore();
+  }
+  if (!stage(g, 'pan')) return false;
+  if (!hot) return true;
+  const k = .75 + .25 * Math.sin(t / 120), hg = g.createRadialGradient(0, 0, Math.max(0, panR - 4), 0, 0, R0 + 8); // the metal glows from the rim in
+  hg.addColorStop(0, `rgba(255,190,70,${.95 * k})`); hg.addColorStop(.18, `rgba(255,96,24,${.85 * k})`); hg.addColorStop(1, `rgba(214,24,30,${.8 * k})`);
+  g.fillStyle = hg; g.beginPath(); g.arc(0, 0, R0 + 8, 0, 7); g.arc(0, 0, panR, 0, 7, true); g.fill();
+  g.strokeStyle = '#ffe3a0'; g.lineWidth = 5; g.setLineDash([18, 14]); g.lineDashOffset = -t / 30; g.beginPath(); g.arc(0, 0, panR, 0, 7); g.stroke(); g.setLineDash([]);
+  return true;
 }
 
 // Team games: red side wears warm colours, blue side wears cool ones, so nobody has to read a label to know who is with whom.

@@ -29,6 +29,8 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 | Hot Pepper | Bump someone to pass a burning pepper. Four or more eggs start with two peppers. Holding one when it pops puts you out. | Tilt to roll, tap to dash |
 | Crumb Grab | Grab the most crumbs in 45 seconds. Bump the others to make them spill. | Tilt to roll, tap to dash |
 
+Pick **Party Mode**, the default, for a night with one champion. It plays 3, 5 or 8 different games, every place scores points and the last game counts double.
+
 Pick **Shuffle** to cycle through the full lineup in random order before repeating a game. A match is first to 3 round wins (first to 2 with six or more players); a button in the lobby changes that.
 
 | | |
@@ -74,7 +76,8 @@ Eggcade is a folder of plain web files. There is no server to run and nothing to
 3. Type a name and tap **Join game**. If prompted, choose **Enable tilt** and allow motion, or choose **Use a thumb joystick**.
 4. Pick a game on the big screen or on the first player's phone.
 5. Everyone taps **I'm ready**, or press **Start**. Short on players? Add bots.
-6. At the podium, start a rematch, change games or share the winner card. Browsers without file sharing offer a PNG download.
+6. To stop early, select **Exit** on the big screen (or press Escape), or open the menu on a phone to leave. If you leave mid-game, a bot takes your egg.
+7. At the podium, start a rematch, change games or share the winner card. Browsers without file sharing offer a PNG download.
 
 ## If something doesn't work
 
@@ -136,6 +139,9 @@ Open `http://localhost:8765/host.html?local=1` and press start. Open `http://loc
 - `js/games/*.js`: one file per game, listed in `js/games/index.js`. Copy one to make a new game.
 - `play.html`, `js/play.js`: the phone controller
 - `js/net.js`: connection (PeerJS, plus a local test mode)
+- `js/party.js`: Party Mode's game plan, points and scoreboard
+- `js/art3d.js` draws the 3D arenas, eggs and props from the pictures in `art/`. The models are in `tools/art/studio.js`; after changing one, run `python3 tools/art/bake.py`.
+- `js/music.js`: the music, played by code and driven by what is happening in the round
 - `js/icons.js`: the game icons · `js/shared.js`: the egg drawing · `js/audio.js`: all sound, generated in code
 - `css/base.css`: colours, type and buttons shared by every page
 - `vendor/`: PeerJS 1.5.4, qrcode-generator 1.4.4 and jsQR 1.4.0 plus Titan One and Nunito, bundled so the game has no build step
