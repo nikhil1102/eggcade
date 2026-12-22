@@ -30,6 +30,7 @@
   <div class="tiltpic" aria-hidden="true"><span></span></div>
   <h2>Steer by tilting</h2>
   <p>Hold your phone flat-ish, like a tray. Tilt it to roll your egg.</p>
+  <p class="allowTip">Your iPhone will ask about motion. Tap <b>Allow</b>.</p>
   <button class="go" id="tiltBtn">Enable tilt</button>
   <button class="ghost" id="stickBtn">Use a thumb joystick</button>
   <p id="permErr" class="err" hidden></p>
@@ -96,7 +97,19 @@
   <button class="healthLink" data-health>Connection details</button>
 </div>
 
-<dialog id="menu" aria-labelledby="menuTitle">
+<dialog id="motionHelp" class="sheet" aria-labelledby="motionTitle">
+  <h2 id="motionTitle">Turn tilt back on</h2>
+  <p>Motion was turned down once, and <span class="browser">Safari</span> remembers that until you close the whole app. A new tab isn't enough.</p>
+  <ol>
+    <li>Swipe up from the bottom of your iPhone and hold.</li>
+    <li>Swipe <span class="browser">Safari</span> up and away to close it.</li>
+    <li>Scan the code on the big screen again.</li>
+    <li>Tap <b>Enable tilt</b>, then <b>Allow</b>.</li>
+  </ol>
+  <button class="go" id="motionStick">Play with the joystick</button>
+</dialog>
+
+<dialog id="menu" class="sheet" aria-labelledby="menuTitle">
   <h2 id="menuTitle">Menu</h2>
   <button class="go" id="closeMenu">Back to the game</button>
   <div class="row">

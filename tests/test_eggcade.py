@@ -122,6 +122,18 @@ class Eggcade(unittest.TestCase):
         self.assertEqual(p.evaluate("asked"), 0)
         self.assertNotIn("tilt", p.inner_text("#big").lower())
 
+    def test_denied_motion_explains_the_way_back(self):
+        h = self.host()
+        p = self.join(h, init="DeviceOrientationEvent.requestPermission=async()=>'denied'")
+        p.click("#tiltBtn")
+        p.wait_for_selector("#motionHelp[open]")
+        self.assertIn("close the whole app", p.inner_text("#motionHelp"))
+        p.click("#motionStick")
+        self.assertFalse(p.is_visible("#motionHelp"))
+        self.assertTrue(p.is_visible("#stick"))
+        self.assertTrue(h.evaluate("[...__game.players.values()].some(x => x.name==='Sam')"))
+        self.assertIsNone(p.evaluate("localStorage.getItem('yolk-mode')")) # the next visit offers tilt again
+
     def test_storage_blocked(self):
         h = self.host()
         p = self.join(h, init="""for(const k of ['sessionStorage','localStorage'])

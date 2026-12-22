@@ -312,18 +312,27 @@ async function askMotion() {
   render();
   return motionAsk;
 }
-const MOTION_HELP = { insecure: 'Motion needs a secure (https) link.', denied: 'This iPhone has motion switched off for this page. Close this tab, open the link again and tap Allow.', blocked: 'This browser blocked motion. Open the link in Safari.' };
+const MOTION_HELP = { insecure: 'Motion needs a secure (https) link.', blocked: 'Motion didn\'t turn on. Try again, or open the link in Safari.' };
+// iPhones remember a "no" for the whole site until the browser app is closed, and a page cannot ask again. Show the way back.
+const motionHelp = $('#motionHelp');
+$('#motionStick').onclick = () => motionHelp.close();
+function explainMotion(r, extra = '') {
+  if (r !== 'denied') return flashNote(MOTION_HELP[r] + extra);
+  const ua = navigator.userAgent, name = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : 'Safari';
+  for (const n of motionHelp.querySelectorAll('.browser')) n.textContent = name;
+  if (!motionHelp.open) motionHelp.showModal();
+}
 
 $('#tiltBtn').onclick = async () => {
   unlockAudio();
   const r = await askMotion();
   if (r === 'granted') { mode = 'tilt'; store.set('yolk-mode', mode); startControls(); }
-  else { mode = 'stick'; startControls(); flashNote(MOTION_HELP[r] + ' Using the joystick for now.'); } // not saved, so next time asks again
+  else { mode = 'stick'; startControls(); explainMotion(r, ' Using the joystick for now.'); } // not saved, so next time asks again
 };
 $('#motionBtn').onclick = async e => {
   e.stopPropagation();
   const r = await askMotion();
-  flashNote(r === 'granted' ? 'Motion is on!' : MOTION_HELP[r]);
+  if (r === 'granted') flashNote('Motion is on!'); else explainMotion(r);
 };
 $('#stickBtn').onclick = () => { unlockAudio(); useStick(); };
 addEventListener('pointerup', unlockAudio); // back from a call or another app: the next tap wakes the sound

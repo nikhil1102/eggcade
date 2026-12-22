@@ -84,7 +84,7 @@ Eggcade is a folder of plain web files. There is no server to run and nothing to
 | Problem | What to do |
 |---|---|
 | The QR code opens nothing on the phone | The big screen is on a `localhost` address. Open it from your https address instead. |
-| An iPhone doesn't tilt or swing | Close the Safari tab, open the link again and tap **Allow**. Open it in Safari itself, not inside another app. `motion.html` on your address shows what the phone's sensors report. |
+| An iPhone doesn't tilt or swing | Safari remembers a "no" until the whole app is closed. Swipe Safari away in the app switcher, scan the code again, then tap **Enable tilt** and **Allow**. Open it in Safari itself, not inside another app. `motion.html` on your address shows what the phone's sensors report. |
 | A phone has no motion at all | It still plays: there is an on-screen joystick, and the swing games (Tomato Tennis, Egg Curling) can be played by tapping. |
 | A phone loses the screen | Bring the big screen tab to the front. The phone retries automatically. Tap **Retry** to reconnect immediately or **Edit room code** to join another room. |
 | Game paused | Rejoin from the same phone tab. If the round cannot continue, the screen returns to the lobby after 30 seconds. Add a bot or wait for a friend. |
