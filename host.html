@@ -41,6 +41,7 @@
   <div class="row">
     <button id="bot" class="ghost">+ Bot</button>
     <button id="target" class="ghost">First to 3</button>
+    <button id="extraBtn" class="ghost" aria-haspopup="dialog">Extras</button>
     <button id="start" class="go" disabled>Start</button>
   </div>
 </aside>
@@ -77,6 +78,14 @@
   <button id="toRoom" class="ghost">End game, back to lobby</button>
   <a class="btn ghost" href="./">Leave Eggcade</a>
   <p class="small">Leaving closes the room for everyone.</p>
+</dialog>
+
+<dialog id="extras" aria-labelledby="extrasTitle">
+  <h2 id="extrasTitle">Party extras</h2>
+  <p>Both are off unless you turn them on.</p>
+  <button role="switch" aria-checked="false" data-x="missions"><canvas aria-hidden="true"></canvas><span><b>Secret missions</b>Party Mode only. Before each game your phone gives you a secret job. Do it for 3 bonus points.</span><i aria-hidden="true"></i></button>
+  <button role="switch" aria-checked="false" data-x="revenge"><canvas aria-hidden="true"></canvas><span><b>Revenge</b>Knocked out in Pan Rumble or Hot Pepper? Throw food at whoever is left.</span><i aria-hidden="true"></i></button>
+  <button id="extraDone" class="go">Done</button>
 </dialog>
 
 <div id="gate" role="dialog" aria-modal="true" aria-label="Start Eggcade">

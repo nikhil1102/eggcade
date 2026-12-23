@@ -2,6 +2,7 @@ import * as health from './connection-health.js';
 import { LOCAL, joinHost, cleanCode, uid, keepAwake } from './net.js';
 import { drawEgg } from './shared.js';
 import { load } from './art3d.js';
+import { setupRevenge } from './revenge-pad.js';
 import { paintSprites, paintIcons } from './icons.js';
 import { setupCard } from './results.js';
 import { unlockAudio, sfx, isMuted, setMuted } from './audio.js';
@@ -211,7 +212,8 @@ function onMsg(m) {
       break;
     case 'st':
       if (st.phase !== m.phase) {
-        noteUntil = 0;
+        noteUntil = 0; hideMission();
+        if (m.phase === 'secrets' && m.mission) { tellAt = performance.now() + m.mission.at * 1000; setTimeout(() => { if (st.phase !== 'secrets') return; render(); sfx.secret(m.mission.ok); if (m.mission.ok) buzz([30, 40, 80]); }, m.mission.at * 1000 + 20); }
         phaseSound(m);
         if (m.phase === 'matchEnd' || st.phase === 'matchEnd') setupCard($('#saveResult'), m.result);
       }
@@ -227,6 +229,8 @@ function onMsg(m) {
     case 'out': sfx.fall(); sfx.crack(); buzz([120, 60, 200]); break;
     case 'fx': cue(m.s); if (m.buzz) buzz(m.buzz); flashNote(m.text, m.hold || 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'buzz': cue(m.s); buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'map': revenge.map(m); break;
+    case 'landed': revenge.landed(m); buzz(m.n && m.k === 'tomato' ? [30, 30, 60] : 20); break;
     case 'full': failJoin('This game is full (8 eggs). Wait for the next one!', 'full'); break;
   }
 }
@@ -249,8 +253,13 @@ function render() {
   ui.lobbyBar.hidden = s.phase !== 'lobby';
   ui.endBar.hidden = s.phase !== 'matchEnd';
   $('#againBtn').textContent = s.party ? 'New party' : 'Rematch';
+  const out = !!s.revenge && !(s.waiting || s.paused || s.menu);
+  if (s.throws) revenge.warm(); // fetch the pictures while there is still time
+  revenge.show(out && s.revenge);
+  ui.pad.classList.toggle('revenge', out);
+  $('#peekBar').hidden = !(s.mission && live && s.alive && !s.spectator); if ($('#peekBar').hidden) hideMission();
   $('#skipBar').hidden = !(s.boss && (s.phase === 'tour' || (s.phase === 'board' && s.party?.next)));
-  ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'board' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
+  ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'secrets' || s.phase === 'board' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
   ui.ready.classList.toggle('on', !!s.ready);
   ui.ready.textContent = s.ready ? 'Ready ✓' : "I'm ready";
   ui.start.hidden = !s.canStart;
@@ -260,7 +269,7 @@ function render() {
     if (document.activeElement !== ui.gameSel) ui.gameSel.value = s.picked;
     ui.addBot.disabled = !s.canBot;
   }
-  ui.pad.classList.toggle('dead', live && !s.alive);
+  ui.pad.classList.toggle('dead', live && !s.alive && !out);
   ui.pad.classList.toggle('shake', s.controls === 'shake' && live);
   ui.pad.classList.toggle('swing', s.controls === 'swing' && live);
   ui.pad.classList.toggle('taps', s.controls === 'swing' && live && !motionOk && s.zones !== false); // no motion on this phone: two tap zones instead
@@ -282,7 +291,8 @@ function render() {
   else if (s.phase === 'roundEnd') { status = tally; big = won ? 'You won the round!' : who ? `${who} ${verb} the round` : 'Nobody takes it!'; }
   else if (s.phase === 'matchEnd') { status = won ? 'Champion' : s.place ? `#${s.place}` : 'Results'; big = won ? 'You win! 🏆' : `${who} ${verb}`; }
   else if (s.phase === 'tour') { status = 'Party Mode'; big = `${pt?.of} games. Look up!`; }
-  else if (s.phase === 'board' && pt) { status = tally; big = pt.gain == null || s.spectator ? 'You’re in next game' : `${pt.place ? ordinal(pt.place) + ' place · ' : ''}+${pt.gain} point${pt.gain === 1 ? '' : 's'}`; }
+  else if (s.phase === 'board' && pt) { status = tally; big = pt.gain == null || s.spectator ? 'You’re in next game' : `${pt.place ? ordinal(pt.place) + ' place · ' : ''}+${pt.gain} point${pt.gain === 1 ? '' : 's'}${pt.bonus ? `, +${pt.bonus} for your mission` : ''}`; }
+  else if (s.phase === 'secrets') { const j = s.mission, told = j && performance.now() >= tellAt; status = 'Secret missions'; big = !j ? 'Look up!' : !told ? 'Did you do it? Look up!' : j.ok ? `Mission done! +${j.bonus} points` : 'Mission failed. Next time!'; }
   if (s.phase === 'countdown' && pt) status = pt.n === pt.of ? 'Double points!' : `Game ${pt.n} of ${pt.of}`;
   if (s.spectator && live) { status = 'Watching'; big = 'You’re in next round'; }
   if (mode === 'stick' && live) big = big.replace('Tilt to run', 'Drag to run').replace('Hold still', 'Release the joystick');
@@ -291,12 +301,38 @@ function render() {
     status = 'Paused';
     big = s.menu ? 'Paused on the big screen' : s.paused ? 'Bring the big screen back' : `Waiting for ${s.waitFor ? `the ${s.waitFor}` : 'players'} to reconnect`;
   }
+  if (out) status = 'You’re out';
   ui.status.textContent = status;
   const role = s.phase === 'play' && s.alive && !s.spectator && !(s.waiting || s.paused || s.menu) ? s.word || '' : '';
   $('#word').textContent = role; $('#word').hidden = !role;
   if (s.waiting || s.paused || s.menu || performance.now() >= noteUntil) ui.big.textContent = big;
   if (s.phase === 'countdown') calibrate(); // start every round from a comfortable neutral
 }
+
+/* ---------- secret mission: shown only while a finger is on the button, so nobody can read it over your shoulder ---------- */
+let tellAt = 0;
+const card = $('#mission'), peek = $('#peek');
+function showMission() {
+  const j = st.mission; if (!j || !card.hidden) return;
+  card.innerHTML = `<small>Your secret mission</small><canvas width="260" height="280"></canvas><strong></strong><em>+${+j.bonus} points</em>`;
+  card.querySelector('strong').textContent = j.text; // it has a player's name in it
+  drawEgg(card.querySelector('canvas').getContext('2d'), 130, 146, 108, j.color || me.color, { mood: j.color ? 'scared' : 'dash' });
+  card.hidden = false; peek.classList.add('held'); peek.textContent = 'Let go to hide it'; buzz(10);
+}
+function hideMission() {
+  if (card.hidden) return;
+  card.hidden = true; card.textContent = ''; peek.classList.remove('held'); peek.textContent = 'Hold to see your secret mission';
+}
+peek.addEventListener('pointerdown', e => { peek.setPointerCapture?.(e.pointerId); showMission(); });
+for (const e of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) peek.addEventListener(e, hideMission);
+peek.addEventListener('contextmenu', e => e.preventDefault()); // a long press must not open anything
+peek.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); showMission(); } });
+peek.addEventListener('keyup', hideMission);
+addEventListener('blur', hideMission);
+document.addEventListener('visibilitychange', hideMission);
+
+/* ---------- revenge: out of the game, but not out of tomatoes ---------- */
+const revenge = setupRevenge($('#revenge'), { send: m => net?.send(m), sfx, buzz });
 
 /* ---------- controls ---------- */
 const needsPermission = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
@@ -443,7 +479,7 @@ function dash() {
 const stage = $('#stage');
 let stickId = null, stickO = null;
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button, #revenge')) return;
   if (st.controls === 'swing' && st.phase !== 'lobby') { // tap to swing; without motion, top half hits hard and bottom half hits soft
     const r = stage.getBoundingClientRect();
     sendSwing(motionOk ? 0.65 : e.clientY < r.top + r.height / 2 ? 0.92 : 0.5, false); return;

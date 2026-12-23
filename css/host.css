@@ -409,3 +409,38 @@ img.cover { height:auto }
   @media (min-width:3400px) and (min-height:1900px) { #lobby { zoom:2.6 } #invite { right:1144px } #tools { zoom:1.9 } }
 }
 #invite .small { font-size:max(16px,2.2vh) }
+
+/* ---------- Party extras ---------- */
+#extraBtn.on { color:var(--ink); background:var(--mint); box-shadow:inset 0 -4px #2fae72 }
+#extras { width:min(92vw,max(620px,78vh)); padding:max(24px,3.4vh) max(24px,3.6vh); border:3px solid var(--line); border-radius:30px; background:var(--ink2); color:var(--cream); text-align:center }
+#extras[open] { display:grid; gap:max(12px,1.6vh) }
+#extras::backdrop { background:#100b26c9 }
+#extras h2 { font:400 max(34px,5vh)/1.1 var(--display); color:var(--yolk); margin:0 }
+#extras > p { font-size:max(17px,2.3vh); color:var(--dim) }
+#extras [role=switch] { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:max(16px,2vh); padding:max(14px,2vh) max(16px,2.2vh); border-radius:20px; background:#1a1138; color:var(--dim); box-shadow:none; text-align:left; font:700 max(16px,2.1vh)/1.3 var(--body) }
+#extras [role=switch] b { display:block; font:400 max(22px,3.2vh)/1.15 var(--display); color:var(--cream); margin-bottom:3px }
+#extras canvas { position:static; inset:auto; width:max(60px,8vh); height:max(60px,8vh) }
+#extras i { position:relative; width:max(92px,11vh); height:max(44px,5.4vh); border-radius:99px; background:#3d2e6b; box-shadow:inset 0 0 0 2px var(--line); transition:background .18s }
+#extras i::before { content:''; position:absolute; left:5px; top:5px; bottom:5px; aspect-ratio:1; border-radius:50%; background:var(--dim); transition:left .2s cubic-bezier(.3,1.4,.5,1) }
+#extras i::after { content:'Off'; position:absolute; right:14%; top:0; bottom:0; display:grid; place-items:center; font:400 max(16px,2vh)/1 var(--display); font-style:normal; color:var(--dim) }
+#extras [aria-checked=true] { box-shadow:inset 0 0 0 3px var(--mint) }
+#extras [aria-checked=true] i { background:var(--mint); box-shadow:none }
+#extras [aria-checked=true] i::before { left:calc(100% - max(44px,5.4vh) + 5px); background:var(--ink) }
+#extras [aria-checked=true] i::after { content:'On'; right:auto; left:16%; color:var(--ink) }
+#extraDone { min-height:max(52px,6.4vh); font-size:max(17px,2.2vh) }
+
+#banner em.hush { margin:16px auto 0; background:var(--violet); color:var(--cream) }
+.secrets .split { width:min(92vw,1500px) }
+.secrets .rows { max-width:none }
+.secrets .rows li { grid-template-columns:2.6em minmax(5em,9em) 1fr 1.6em 2.4em; opacity:0; translate:0 24px; transition:opacity .25s, translate .35s cubic-bezier(.3,1.5,.5,1), background .25s }
+.secrets .rows .in { opacity:1; translate:none }
+.secrets .rows li > b { text-align:left }
+.secrets .rows span { text-align:left; font-weight:800; line-height:1.1 }
+.secrets .rows i { font:900 1.35em/1 var(--body); text-align:center; opacity:0; scale:.3; transition:all .28s cubic-bezier(.3,1.8,.5,1) }
+.secrets .rows .told i { opacity:1; scale:1 }
+.secrets .rows .told em { opacity:1; transform:none }
+.secrets .yes i { color:var(--mint) } .secrets .no i { color:var(--red) } .secrets .no em { color:var(--dim) }
+.secrets .yes.told { background:#1f6b52 } .secrets .no.told { color:var(--dim) }
+#board.secrets { padding-bottom:max(64px,7.5vh) }
+.secrets .rows { --row:min(9vh,104px,(78vh - 88px)/var(--n)) }
+@media (min-width:761px) and (max-width:1050px) { .row { gap:7px } .row .ghost { padding-inline:12px } #start { padding-inline:10px } }

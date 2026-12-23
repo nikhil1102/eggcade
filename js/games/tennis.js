@@ -81,6 +81,7 @@ function launch(c, p, q, power, serve, early) {
   G.phase = 'fly'; G.rally++; G.hitter = kind === 'in' ? recv : null;
   if (recv.bot) { G.botAt = T + gauss() * (0.125 + 0.12 * stretch + 0.016 * G.rally); G.botPow = 0.45 + Math.random() * 0.45; }
   p.swingT = 0.28;
+  c.did('hit', p);
   if (kind === 'in') c.send(recv, { t: 'buzz', p: 20 }); // a nudge in the hand: this one is yours
   c.sfx.pop(power, G.rally);
   if (fire) { G.slow = 0.1; c.shake(12); c.sfx.dash(); }
@@ -193,7 +194,7 @@ export default {
       if (!b.bounced && b.kind !== 'net' && pos.u >= BOUNCE) { b.bounced = true; c.sfx.bounce(); for (let i = 0; i < 4; i++) c.puff(pos.x, pos.y, '#fff6e6', 60); }
       if (b.kind === 'in') {
         if (b.recv.bot && G.botAt != null && b.t >= G.botAt) { G.botAt = null; swing(c, b.recv, G.botPow, false); }
-        else if (b.t > b.T + G.window + 0.12) { tell(c, b.recv, 'Missed!', [80, 40, 80]); point(c, b.by.team, G.stretch > 0.6 ? 'Winner!' : 'Missed!', pos.x, pos.y, G.stretch > 0.6 ? `Too fast for ${b.recv.name}` : `${b.recv.name} ${b.whiff ? 'swung too early' : 'swung too late'}`); }
+        else if (b.t > b.T + G.window + 0.12) { tell(c, b.recv, 'Missed!', [80, 40, 80]); c.did('shot', b.by); point(c, b.by.team, G.stretch > 0.6 ? 'Winner!' : 'Missed!', pos.x, pos.y, G.stretch > 0.6 ? `Too fast for ${b.recv.name}` : `${b.recv.name} ${b.whiff ? 'swung too early' : 'swung too late'}`); }
       } else if (pos.u >= 1) point(c, 1 - b.by.team, b.kind === 'out' ? 'OUT!' : 'NET!', b.to.x, b.to.y, `${b.by.name} ${b.why}`);
     } else { // a point was just scored
       G.t += dt;

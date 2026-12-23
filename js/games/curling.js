@@ -86,6 +86,7 @@ export default {
         const over = R * 2 - d; p.x -= nx * over / 2; p.y -= ny * over / 2; q.x += nx * over / 2; q.y += ny * over / 2;
         const rel = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
         if (rel >= 0) continue;
+        if (p === G.cur || q === G.cur) c.did('knock', G.cur, p === G.cur ? q : p);
         const j = -0.95 * rel; p.vx -= j * nx; p.vy -= j * ny; q.vx += j * nx; q.vy += j * ny;
         c.sfx.bonk(Math.min(1, -rel / 600)); c.shake(Math.min(12, -rel / 50));
         for (let i = 0; i < 8; i++) c.puff(p.x + nx * R, p.y + ny * R, '#ffe27a', 200);

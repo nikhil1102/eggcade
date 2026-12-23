@@ -182,3 +182,37 @@ input, select, #meter, #meter i, .finder, #diag { border-radius:14px }
 #word[hidden] { display:none }
 @media (max-height:700px) { #word { font-size:34px } }
 @media (orientation:landscape) and (max-height:550px) { #word { font-size:clamp(24px, 8vh, 36px) } }
+
+/* ---------- secret mission ---------- */
+#peek { background:var(--ink); color:var(--cream); box-shadow:inset 0 -6px 0 rgba(255,255,255,.08); touch-action:none }
+#peek.held { background:var(--yolk); color:var(--ink) }
+#mission { position:absolute; z-index:3; inset:0; margin:auto; width:min(100%,380px); height:fit-content; max-height:100%; overflow:hidden; display:grid; justify-items:center; gap:10px; padding:20px 20px 22px; border-radius:28px; background:var(--ink); color:var(--cream); text-align:center; box-shadow:0 10px 0 rgba(21,17,43,.28); pointer-events:none }
+#mission small { font:800 16px/1.2 var(--body); color:var(--dim) }
+#mission canvas { width:min(112px,16vh); height:auto }
+#mission strong { font:400 clamp(24px,8vw,34px)/1.1 var(--display); color:var(--yolk); overflow-wrap:anywhere; text-wrap:balance }
+#mission em { font:400 20px/1 var(--display); background:var(--mint); color:var(--ink); border-radius:30px; padding:9px 18px }
+
+/* ---------- revenge ---------- */
+#pad.revenge :is(#dial,#big,#word,#meter,#zones,#stick,#emoteBar p) { display:none }
+#revenge { width:100%; display:grid; justify-items:center; gap:10px }
+#revenge h2 { font:400 clamp(26px,8.4vw,36px)/1 var(--display); color:var(--ink) }
+#revenge > p { font:900 17px/1.2 var(--body); color:var(--ink) }
+#map { width:min(100%,46vh,420px); height:auto; aspect-ratio:1; border-radius:50%; touch-action:none; box-shadow:0 6px 0 rgba(21,17,43,.3) }
+.ammo { width:min(100%,420px); display:grid; grid-template-columns:1fr 1fr; gap:10px }
+#pad .ammo button { min-height:64px; padding:6px 8px; gap:6px; justify-content:start; font:800 13px/1.15 var(--body); text-align:left; color:var(--ink); background:#ffffff36; box-shadow:inset 0 0 0 2px #17102ea8 }
+#pad .ammo [aria-pressed=true] { background:var(--ink); color:var(--cream); box-shadow:none }
+.ammo canvas { flex:none; width:50px; height:50px }
+.ammo b { display:block; font:400 18px/1.15 var(--display) }
+.ammo [aria-pressed=true] b { color:var(--yolk) }
+@media (max-height:700px) { #revenge { gap:7px } #map { width:min(100%,40vh) } #pad .ammo button { min-height:54px } .ammo canvas { width:42px; height:42px } }
+@media (orientation:landscape) and (max-height:550px) {
+  #revenge { grid-template-columns:auto 1fr; gap:4px 14px; align-content:center }
+  #revenge h2, #revenge > p, .ammo { grid-column:2 }
+  #revenge h2 { font-size:22px; align-self:end } #revenge > p { font-size:14px }
+  #map { grid-column:1; grid-row:1 / 4; width:min(62vh,40vw) }
+  .ammo { grid-template-columns:1fr }
+  #pad.revenge footer { width:150px } #pad.revenge #emoteBar .row4 { grid-template-columns:1fr 1fr }
+  #mission { grid-template-columns:auto 1fr; gap:4px 14px; padding:12px 16px; justify-items:start; align-items:center; text-align:left }
+  #mission canvas { grid-row:1 / 4; width:18vh } #mission strong { font-size:22px } #mission em { font-size:16px; padding:6px 12px }
+}
+#stage:has(#mission:not([hidden])) :is(#dial,#big,#word,#stick,#zones) { visibility:hidden }

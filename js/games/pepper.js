@@ -50,6 +50,7 @@ export default {
       // Give late catches a chance, with a fixed budget for the entire fuse.
       const extra = Math.min(k.grace, Math.max(0, 1.2 - k.fuse));
       k.fuse += extra; k.grace -= extra;
+      c.did('pass', k.from, to);
       c.sfx.dash(); c.send(to, { t: 'buzz', p: [60, 40, 60], s: 'hot' }); c.sync();
       break;
     }

@@ -33,7 +33,7 @@ export default {
       for (const p of eggs) {
         if (Math.hypot(p.x - k.x, p.y - k.y) > c.EGG_R + (k.v > 1 ? 20 : 14)) continue;
         p.crumbs += k.v; G.crumbs.splice(i, 1);
-        if (k.v > 1) { c.sfx.join(); for (let s = 0; s < 10; s++) c.puff(k.x, k.y, '#ffc21a', 200); } else c.sfx.pick();
+        if (k.v > 1) { c.did('gold', p); c.sfx.join(); for (let s = 0; s < 10; s++) c.puff(k.x, k.y, '#ffc21a', 200); } else c.sfx.pick();
         break;
       }
     }

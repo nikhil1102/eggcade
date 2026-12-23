@@ -53,6 +53,16 @@
     <p id="big">Tap to dash</p>
     <div id="zones" aria-hidden="true"><span>Tap up here: SMASH</span><span>Tap down here: soft and safe</span></div>
     <div id="meter"><i></i></div>
+    <div id="revenge" hidden>
+      <h2 id="revengeTitle">Get revenge!</h2>
+      <p id="revengeText" role="status">Tap the pan to throw</p>
+      <canvas id="map" width="640" height="640" aria-label="The pan. Tap where the food should land."></canvas>
+      <div class="ammo">
+        <button data-k="tomato" aria-pressed="true"><canvas width="128" height="128" aria-hidden="true"></canvas><span><b>Tomato</b>pushes</span></button>
+        <button data-k="butter" aria-pressed="false"><canvas width="128" height="128" aria-hidden="true"></canvas><span><b>Butter</b>slippery</span></button>
+      </div>
+    </div>
+    <div id="mission" hidden></div>
     <button class="ghost" id="motionBtn" hidden>Turn on motion</button>
     <div id="stick" hidden><div id="knob">
       <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -72,6 +82,7 @@
       <button class="ghost" id="modeBtn">Use joystick</button>
     </div>
   </footer>
+  <footer id="peekBar" hidden><button id="peek">Hold to see your secret mission</button></footer>
   <footer id="skipBar" hidden><button class="go" id="skipBtn">Next game</button></footer>
   <footer id="emoteBar" hidden>
     <p>Send a reaction to the big screen</p>

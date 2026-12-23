@@ -67,6 +67,7 @@ export default {
       for (let i = 0; i < 14; i++) c.puff(p.x, p.y, i % 2 ? '#ff5a4e' : '#fff6e6', 300);
       say(G, p.x, p.y - 60, `${p.name} moved!`, '#ff5a4e');
       p.x = START; p.vx = p.vy = 0; c.sfx.fall(); c.shake(8);
+      c.did('caught', p);
       c.send(p, { t: 'fx', text: 'Caught! Back to the start', buzz: [120, 60, 120], s: 'caught' });
     }
     const first = eggs.filter(p => p.x >= FINISH).sort((a, b) => b.x - a.x)[0];

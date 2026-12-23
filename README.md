@@ -35,6 +35,8 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 
 Pick **Party Mode**, the default, for a night with one champion. It plays 3, 5 or 8 different games, every place scores points and the last game counts double.
 
+Two optional twists are in the lobby under **Extras**, and both are off until you turn them on. In Party Mode, **Secret missions** gives each phone a private job for the next game, worth bonus points. **Revenge** lets players who are knocked out throw food at the ones still playing.
+
 Pick **Shuffle** to cycle through the full lineup in random order before repeating a game. A match is first to 3 round wins (first to 2 with six or more players); a button in the lobby changes that.
 
 | | |

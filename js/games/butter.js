@@ -15,6 +15,7 @@ function place(list) {
 function goal(c, team) {
   const G = c.G, b = G.ball;
   G.score[team]++;
+  if (b.by?.team === team) c.did('goal', b.by);
   c.sfx.win(); c.shake(10);
   for (let i = 0; i < 30; i++) c.puff(b.x, b.y, i % 2 ? '#ffe27a' : TEAMS[team].c, 420);
   if (G.score[team] >= WIN || G.time <= 0) G.done = team;
@@ -53,7 +54,7 @@ export default {
     for (const p of eggs) {
       let nx = b.x - p.x, ny = b.y - p.y; const d = Math.hypot(nx, ny), min = c.EGG_R + BR;
       if (d >= min || d === 0) continue;
-      nx /= d; ny /= d; touched = true;
+      nx /= d; ny /= d; touched = true; b.by = p;
       const mp = p.dashT > 0 ? 2.2 : 1, mb = 0.32, inv = 1 / mp + 1 / mb, over = min - d;
       p.x -= nx * over / mp / inv; p.y -= ny * over / mp / inv; b.x += nx * over / mb / inv; b.y += ny * over / mb / inv;
       const rel = (b.vx - p.vx) * nx + (b.vy - p.vy) * ny;
