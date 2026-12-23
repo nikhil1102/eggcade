@@ -1,0 +1,53 @@
+@font-face { font-family:Titan; src:url(../vendor/titan.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:Nunito; src:url(../vendor/nunito.woff2) format("woff2"); font-weight:200 1000; font-display:swap }
+:root { --night:#07090d; --brass:#f0b750; --ivory:#f6ecd6; --dim:#b3ab9b; --c:#f0b750 }
+* { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent }
+[hidden] { display:none !important }
+html,body { height:100%; overflow:hidden; background:var(--night); color:var(--ivory); color-scheme:dark; forced-color-adjust:none }
+body { font:700 18px/1.35 Nunito,system-ui,sans-serif }
+h1 { font:400 34px/1.05 Titan,system-ui,sans-serif; text-wrap:balance }
+button { font:400 19px/1.1 Titan,system-ui,sans-serif; color:#2a1703; background:linear-gradient(#ffd98a,#e9a63a 55%,#cf8621); border:0; border-radius:14px; padding:15px 24px; min-height:52px; cursor:pointer; box-shadow:inset 0 1px #fff3d0,inset 0 -3px #9d5f12,0 10px 26px #0009; touch-action:manipulation; transition:transform .12s,filter .15s }
+button:hover { filter:brightness(1.08) } button:active { transform:translateY(2px) }
+button.quiet { background:#f6ecd617; color:var(--ivory); box-shadow:inset 0 0 0 1.5px #f6ecd638; font:800 16px/1.2 Nunito,sans-serif }
+:focus-visible { outline:3px solid #fff; outline-offset:3px }
+
+/* ---------- the big screen ---------- */
+.tv #view { position:fixed; inset:0; width:100vw; height:100vh; display:block }
+.tv { --u:min(1vw,1.7778vh); cursor:default } .tv[data-phase=night] { cursor:none }
+#hud { position:fixed; left:0; right:0; top:0; padding:calc(1.6*var(--u)) calc(2.4*var(--u)); display:flex; justify-content:space-between; align-items:center; opacity:0; transform:translateY(-30%); transition:opacity .5s,transform .5s; pointer-events:none }
+[data-phase=night] #hud { opacity:1; transform:none }
+#clock { font:400 calc(3.5*var(--u))/1 Titan; font-variant-numeric:tabular-nums; text-shadow:0 2px 12px #000; min-width:4ch } #clock.late { color:#ff7a5c }
+#loot { list-style:none; padding:0; display:flex; gap:calc(.75*var(--u)) }
+#loot li { width:calc(2.9*var(--u)); height:calc(2.9*var(--u)); color:var(--brass); filter:drop-shadow(0 2px 8px #000); transition:color .4s,opacity .4s } #loot svg { width:100%; height:100%; display:block }
+#loot .carried { color:#ff7a5c; animation:worry .5s infinite alternate } #loot .gone { color:#5b5f69; opacity:.55 }
+@keyframes worry { to { transform:scale(1.18) } }
+#say { position:fixed; left:50%; bottom:calc(3.4*var(--u)); transform:translate(-50%,40%); opacity:0; font:400 calc(2.7*var(--u))/1.1 Titan; text-align:center; text-shadow:0 0 calc(1.4*var(--u)) #000,0 2px 6px #000; transition:opacity .25s,transform .35s cubic-bezier(.2,1.5,.4,1); white-space:nowrap; pointer-events:none } #say.on { opacity:1; transform:translate(-50%,0) } #say.bad { color:#ff8a6e }
+#marks { position:fixed; inset:0; pointer-events:none; overflow:hidden }
+#marks b { position:absolute; font:400 calc(2.3*var(--u))/1 Titan; color:var(--c); text-shadow:0 0 calc(1*var(--u)) #000,0 2px 5px #000; animation:rise 1.5s cubic-bezier(.1,.8,.3,1) forwards; white-space:nowrap }
+@keyframes rise { 0% { transform:translate(-50%,40%) scale(.3); opacity:0 } 14% { transform:translate(-50%,-50%) scale(1.15); opacity:1 } 70% { opacity:1 } 100% { transform:translate(-50%,-210%) scale(1); opacity:0 } }
+#target { position:fixed; left:50%; top:50%; width:calc(9*var(--u)); margin:calc(-4.5*var(--u)); color:var(--c); pointer-events:none } #target svg { display:block; animation:aim 1.1s infinite alternate ease-in-out; filter:drop-shadow(0 0 12px var(--c)) } #target svg * { fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round } #target span { position:absolute; top:112%; left:50%; transform:translateX(-50%); white-space:nowrap; font:400 calc(1.9*var(--u))/1 Titan; color:var(--ivory); text-shadow:0 0 14px #000,0 1px 4px #000 }
+@keyframes aim { to { transform:scale(.78) } }
+#lobby { position:fixed; left:50%; bottom:calc(2.6*var(--u)); transform:translateX(-50%); display:flex; gap:calc(2*var(--u)); align-items:center; width:max-content; padding:calc(1.1*var(--u)); padding-right:calc(2.4*var(--u)); border-radius:calc(1.7*var(--u)); background:#0a0c12e6; box-shadow:inset 0 0 0 1.5px #f0b75040,0 calc(1.5*var(--u)) calc(5*var(--u)) #000a; transition:opacity .5s,transform .6s } body:not([data-phase=lobby]) #lobby { opacity:0; transform:translate(-50%,30%); pointer-events:none; visibility:hidden; transition:opacity .4s,transform .5s,visibility 0s .5s }
+#lobby > div { width:calc(37*var(--u)) } #go { white-space:nowrap }
+#qr { width:calc(12.6*var(--u)); height:calc(12.6*var(--u)); border-radius:calc(.9*var(--u)); image-rendering:pixelated; background:#fff; flex:none }
+.tv h1 { font-size:calc(2.5*var(--u)) } .tv section p { font-size:calc(1.45*var(--u)); color:var(--dim); margin-top:calc(.5*var(--u)) } .tv section .row { display:flex; align-items:center; gap:calc(1.3*var(--u)); margin-top:calc(1.2*var(--u)) } .tv button:not(.round) { font-size:calc(1.6*var(--u)); padding:calc(.9*var(--u)) calc(1.7*var(--u)); min-height:0 } .tv button.quiet { font-size:calc(1.35*var(--u)) }
+#code b { color:var(--ivory); letter-spacing:.14em; font:400 1.25em Titan }
+#crew { list-style:none; padding:0; display:flex; flex-wrap:wrap; gap:calc(.6*var(--u)); margin-top:calc(.8*var(--u)) } #crew:empty { display:none } #crew li { display:flex; align-items:center; gap:.4em; font-size:calc(1.12*var(--u)); padding:.2em .7em .2em .4em; border-radius:9em; background:#ffffff12 } #crew i { width:1em; height:1em; border-radius:50%; background:radial-gradient(circle at 50% 50%,#fff8e4 25%,var(--c) 60%); box-shadow:0 0 1em var(--c) } #crew .off { opacity:.45 }
+#morning { position:fixed; left:50%; bottom:calc(3*var(--u)); transform:translateX(-50%); min-width:calc(46*var(--u)); padding:calc(2*var(--u)) calc(3*var(--u)); border-radius:calc(1.9*var(--u)); background:#0a0c12ea; box-shadow:inset 0 0 0 1.5px #f0b75055,0 calc(1.5*var(--u)) calc(5*var(--u)) #000a; animation:up .7s cubic-bezier(.2,1.2,.4,1) } @keyframes up { from { opacity:0; transform:translate(-50%,30%) } }
+#morning ol { list-style:none; padding:0; margin-top:calc(1.1*var(--u)); display:grid; grid-template-columns:1fr 1fr; gap:calc(.5*var(--u)) calc(2.4*var(--u)) } #morning li { display:flex; align-items:center; gap:.7em; font-size:calc(1.5*var(--u)) } #morning li i { flex:none; width:1.05em; height:1.05em; border-radius:50%; background:radial-gradient(circle,#fff8e4 25%,var(--c) 60%) } #morning li b { margin-left:auto; font:400 1.15em Titan }
+nav { position:fixed; right:calc(1.6*var(--u)); top:calc(1.6*var(--u)); display:flex; gap:calc(.7*var(--u)); opacity:.75; transition:opacity .4s } [data-phase=night] nav { opacity:0; pointer-events:none } .round { width:calc(3.4*var(--u)); height:calc(3.4*var(--u)); min-height:0; padding:0; border-radius:50%; background:#0a0c12cc; box-shadow:inset 0 0 0 1.5px #f6ecd640; color:var(--ivory); display:grid; place-items:center } .round svg { width:52%; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round }
+#sorry { position:fixed; inset:0; display:grid; place-content:center; text-align:center; gap:12px; background:var(--night) }
+
+/* ---------- the phone ---------- */
+.phone { position:fixed; inset:0; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 22px calc(env(safe-area-inset-bottom) + 20px); user-select:none; -webkit-user-select:none; touch-action:none; background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--c) calc(22%*var(--on,0)),#11141b),#07090d 72%); transition:background .2s }
+.phone header { display:flex; align-items:center; gap:10px; padding:16px 2px 0; font-size:18px } #dot { width:15px; height:15px; border-radius:50%; background:var(--c); box-shadow:0 0 14px var(--c) } #score { margin-left:auto; color:var(--dim) }
+#pad { flex:1; min-height:0; display:grid; place-items:center; container-type:size; touch-action:none }
+#lamp { position:relative; width:min(82cqw,86cqh); aspect-ratio:1; border-radius:50%; transition:transform .18s } #lamp i { position:absolute; border-radius:50% }
+.ring { inset:0; background:repeating-conic-gradient(#2a2e38 0 2.4deg,#4b515f 2.4deg 4.2deg,#171a21 4.2deg 6deg); box-shadow:0 22px 50px #000c,inset 0 0 0 3px #0008 } .ring::after { content:""; position:absolute; inset:6.5%; border-radius:50%; background:linear-gradient(150deg,#717888,#20242d 45%,#4a505e 80%); box-shadow:inset 0 2px 5px #fff5,inset 0 -3px 8px #000a }
+.glass { inset:12%; background:radial-gradient(circle,#3a3f4a 0 8%,#1a1d25 9% 100%); box-shadow:inset 0 10px 26px #000,inset 0 0 0 3px #0009; overflow:hidden }
+.glass::before { content:""; position:absolute; inset:0; border-radius:50%; opacity:var(--on,0); background:radial-gradient(circle,#fff 0 10%,#fffbe9 calc(24% - 8%*var(--hold,0)),#ffe9b4 calc(44% - 12%*var(--hold,0)),var(--c) calc(80% - 14%*var(--hold,0)),color-mix(in srgb,var(--c) 45%,#000) 100%); transition:opacity .08s } .glass::after { content:""; position:absolute; inset:0; border-radius:50%; background:repeating-radial-gradient(circle,#0000 0 6.4%,#00000018 6.8% 7.4%),radial-gradient(ellipse at 34% 17%,#ffffff70,#fff0 34%) }
+.bulb { inset:12%; opacity:var(--on,0); box-shadow:0 0 90px 12px color-mix(in srgb,var(--c) 70%,#fff0),0 0 26px #fff6d0b0; transition:opacity .08s } #lamp svg { position:absolute; inset:-4.5%; transform:rotate(-90deg) } #lamp circle { fill:none; stroke:var(--c); stroke-width:3; stroke-linecap:round; stroke-dasharray:296; stroke-dashoffset:calc(296*(1 - var(--lit,0))); transition:stroke-dashoffset .12s linear; filter:drop-shadow(0 0 5px var(--c)) }
+[data-step=torch] #lamp.press { transform:scale(.955) }
+.phone footer { display:grid; align-content:end; gap:12px; text-align:center; padding-top:14px; min-height:266px } .phone h1 { font-size:clamp(23px,7vw,32px) } .phone footer p { color:var(--dim); min-height:1.35em; margin-bottom:4px; text-wrap:balance } .phone button { width:100% }
+@media (max-height:560px) and (orientation:landscape) { .phone { flex-direction:row; align-items:center; gap:24px } .phone header { position:absolute; top:0; left:22px } #pad { height:100%; flex:1 } .phone footer { flex:1 } }
+@media (prefers-reduced-motion:reduce) { #target svg,#loot .carried { animation:none } }
