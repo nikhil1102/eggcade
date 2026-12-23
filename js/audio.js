@@ -87,7 +87,9 @@ export const sfx = {
   turn: () => { chime(784, 0.16, 0, 0.18); chime(1047, 0.16, 0.1, 0.3); },             // it's your go
   caught: () => { tone(300, 200, 0.16, 'sawtooth', 0.08); tone(220, 90, 0.4, 'sawtooth', 0.09, 0.17); },
   hot: () => { noise(0.3, 3200, 0.7, 0.16); tone(500, 900, 0.16, 'square', 0.05); },
-  brake: () => { noise(0.16, 1200, 1.5, 0.22); tone(420, 60, 0.2, 'sawtooth', 0.1); },  // the record stops: the chef is looking
+  check: () => { chime(330, 0.2, 0, 0.35); chime(311, 0.2, 0.16, 0.6); }, // everybody look at your phone
+  creak: () => { for (let i = 0; i < 6; i++) { noise(0.03, 1900 - i * 120, 5, 0.3, 'bandpass', i * 0.115); tone(150 - i * 9, 90, 0.05, 'square', 0.035, i * 0.115); } }, // a stiff neck, turning
+  stare: () => { tone(95, 38, 0.7, 'sine', 0.5); noise(0.12, 2600, 0.8, 0.22); for (const f of [622, 659, 932]) tone(f, f * 0.985, 0.5, 'sawtooth', 0.03); },
   flip: (n = 0) => { noise(0.05, 1500, 1, 0.1); chime(440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), 0.12, 0.03, 0.3); },
   count: (n = 0) => tone(500 + n * 45, 560 + n * 45, 0.05, 'triangle', 0.08),
   swoosh: () => { noise(0.3, 900, 0.6, 0.15); tone(300, 640, 0.22, 'sine', 0.06); },

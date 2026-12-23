@@ -78,30 +78,31 @@ function woodGrain(g, hw, hh, base, dark, planks) {
 
 /* ---------- the sets ---------- */
 const SETS = {
-  pan() {
+  pan() { // Pan Rumble: a flat crepe pan. No wall anywhere: what you see at the edge is what happens at the edge.
     const s = newScene(820), R = 430, V = (r, z) => new T.Vector2(r, z);
-    floorShadow(s, -46, .16); // it sits on a flame, so barely any shadow
-    const lathe = (pts, mat) => { const m = mesh(new T.LatheGeometry(pts, 160), mat); m.geometry.rotateX(Math.PI / 2); return m; };
-    // non-stick floor with the fine turned rings of a real pan
-    const rings = painted(R + 14, R + 14, g => {
-      const f = g.createRadialGradient(-110, -130, 20, 0, 0, R + 14); f.addColorStop(0, '#85879e'); f.addColorStop(.5, '#585a70'); f.addColorStop(1, '#3a3b4e'); g.fillStyle = f; g.fillRect(-R - 14, -R - 14, R * 2 + 28, R * 2 + 28);
-      for (let r = 14; r < R; r += 7) { g.strokeStyle = r % 2 ? 'rgba(255,255,255,.05)' : 'rgba(10,4,40,.16)'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    floorShadow(s, -120, .34); // it stands well clear of the hob, so the drop is easy to read
+    const lathe = (pts, mat) => { const m = mesh(new T.LatheGeometry(pts, 200), mat); m.geometry.rotateX(Math.PI / 2); return m; };
+    const rings = painted(R + 2, R + 2, g => {
+      const f = g.createRadialGradient(-110, -130, 20, 0, 0, R + 2); f.addColorStop(0, '#85879e'); f.addColorStop(.5, '#5b5d74'); f.addColorStop(1, '#43455a'); g.fillStyle = f; g.fillRect(-R - 2, -R - 2, R * 2 + 4, R * 2 + 4);
+      for (let r = 14; r < R - 46; r += 7) { g.strokeStyle = r % 2 ? 'rgba(255,255,255,.05)' : 'rgba(10,4,40,.16)'; g.lineWidth = 1.6; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
       for (let i = 0; i < 1100; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * R; g.fillStyle = rnd() < .5 ? 'rgba(255,240,220,.16)' : 'rgba(10,4,40,.2)'; g.beginPath(); g.arc(Math.cos(a) * d, Math.sin(a) * d, .7 + rnd() * 1.1, 0, 7); g.fill(); }
       g.strokeStyle = 'rgba(255,214,130,.34)'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 118, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 106, 0, 7); g.stroke();
+      const heat = g.createRadialGradient(0, 0, R - 74, 0, 0, R + 2); // the colours steel turns over a flame: violet, straw, then glowing
+      for (const [at, c] of [[0, 'rgba(96,70,190,0)'], [.3, 'rgba(96,70,190,.42)'], [.55, 'rgba(176,74,130,.5)'], [.8, 'rgba(255,120,40,.72)'], [1, 'rgba(255,196,96,.95)']]) heat.addColorStop(at, c);
+      g.fillStyle = heat; g.beginPath(); g.arc(0, 0, R + 2, 0, 7); g.arc(0, 0, R - 74, 7, 0, true); g.fill();
     });
-    const floor = mesh(new T.CircleGeometry(R + 14, 128), phys({ map: rings, roughness: .5, envMapIntensity: .22, specularIntensity: .45 })); s.add(floor);
-    s.add(lathe([V(R + 6, 0), V(R + 16, 3), V(R + 25, 12), V(R + 32, 28), V(R + 36, 46), V(R + 38, 54)], phys({ color: 0x5d5e74, roughness: .4, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })));
+    const floor = mesh(new T.CircleGeometry(R + 1, 160), phys({ map: rings, roughness: .5, envMapIntensity: .22, specularIntensity: .45 })); s.add(floor);
+    s.add(lathe([V(R + 1, 0), V(R + 5, -1.5), V(R + 8, -5), V(R + 9, -10)], phys({ color: 0xffc27a, roughness: .3, metalness: .4, emissive: 0xff6a1c, emissiveIntensity: .55, side: T.DoubleSide }))); // the worn lip rolls down, never up
+    s.add(lathe([V(R + 9, -10), V(R + 8, -40), V(R - 4, -62), V(R - 40, -70), V(0, -71)], phys({ color: 0x8c1f18, roughness: .3, clearcoat: 1, clearcoatRoughness: .1, emissive: 0x5a1204, emissiveIntensity: .7, side: T.DoubleSide })));
     const steel = phys({ color: 0xffca7a, metalness: .55, roughness: .3, clearcoat: .6, envMapIntensity: 1.6 });
-    s.add(lathe([V(R + 37, 52), V(R + 38, 59), V(R + 43, 63), V(R + 49, 62), V(R + 52, 57), V(R + 51, 51), V(R + 46, 49)], steel)); // rolled rim
-    s.add(lathe([V(R + 50, 53), V(R + 47, 24), V(R + 34, -14), V(R + 10, -34), V(0, -36)], phys({ color: 0xe8412f, roughness: .25, clearcoat: 1, clearcoatRoughness: .1, side: T.DoubleSide }))); // enamel
-    const h = new T.Group(); h.rotation.z = -Math.PI * .22; s.add(h);
+    const h = new T.Group(); h.rotation.z = -Math.PI * .22; h.position.z = -66; s.add(h); // the handle comes from underneath, so it is no bridge either
     const bar = (hw, hh, r, d, b, mat, x, z) => { const m = slab(hw, hh, r, d, b, mat); m.position.set(x, 0, z); h.add(m); return m; };
-    bar(64, 40, 22, 8, 5, steel, R + 88, 30);
-    for (const y of [-19, 19]) { const v = mesh(new T.SphereGeometry(8.5, 24, 16), steel); v.position.set(R + 66, y, 47); v.scale.z = .6; h.add(v); }
+    bar(70, 36, 20, 8, 5, steel, R + 66, 16);
+    for (const y of [-17, 17]) { const v = mesh(new T.SphereGeometry(8, 24, 16), steel); v.position.set(R + 104, y, 32); v.scale.z = .6; h.add(v); }
     const grip = new T.Shape(); grip.moveTo(0, -27); grip.bezierCurveTo(45, -37, 115, -30, 146, -38); grip.absarc(146, 0, 38, -Math.PI / 2, Math.PI / 2); grip.bezierCurveTo(115, 30, 45, 37, 0, 27); grip.closePath();
     const eye = new T.Path(); eye.absarc(148, 0, 14, 0, 7, true); grip.holes.push(eye);
     const gm = mesh(new T.ExtrudeGeometry(grip, { depth: 16, bevelEnabled: true, bevelSize: 9, bevelThickness: 11, bevelSegments: 8, curveSegments: 24 }), phys({ color: 0xf0523c, roughness: .34, clearcoat: 1, clearcoatRoughness: .14 }));
-    gm.position.set(R + 128, 0, 34); h.add(gm);
+    gm.position.set(R + 134, 0, 20); h.add(gm);
     const e = [-590, -590, 860, 800];
     return [s, overhead(...e, 2100, 260), ...box(e), 1.5];
   },
@@ -189,7 +190,7 @@ const SETS = {
     return [s, overhead(...e), ...box(e), 1.5];
   },
 
-  /* Three more round arenas. The floor is always z = 0 and the wall always starts at 430, so every game plays the same. */
+  /* Three more round arenas. The floor is always z = 0 and the wall always starts at 430. These have walls because in these games the wall really does stop you. */
   lid() { // Rotten Egg: an upturned dustbin lid in the back alley
     const s = newScene(820), R = 430, V = (r, z) => new T.Vector2(r, z); floorShadow(s, -40, .6);
     const spin = (pts, m) => { const o = mesh(new T.LatheGeometry(pts, 160), m); o.geometry.rotateX(Math.PI / 2); s.add(o); return o; };

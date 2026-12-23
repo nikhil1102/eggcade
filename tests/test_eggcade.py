@@ -239,6 +239,47 @@ class Eggcade(unittest.TestCase):
         p.wait_for_selector("#me:text('Sam')")
         self.assertNotIn(p.inner_text("#status"), ["Fresh", "Rotten 🤢"])
 
+    def test_lobby_panel_fits_tv_screens_with_eight_players(self):
+        h = self.host()
+        h.evaluate("for (let i = 0; i < 8; i++) document.querySelector('#bot').click(); if (document.querySelector('#invite').hidden) document.querySelector('#qr').click()")
+        for w, hh in ((960, 540), (960, 500), (1024, 600), (1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)):
+            h.set_viewport_size({"width": w, "height": hh})
+            for game in ("party", "rotten"):
+                h.evaluate("id => __game.setPicked(id)", game)
+                with self.subTest(size=(w, hh), game=game):
+                    top, list_end, edge, invite = h.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
+                      return [r('.row').top, r('#list').bottom, r('#lobby').left, r('#invite').right]; }""")
+                    self.assertLessEqual(list_end, top + 1)
+                    self.assertLessEqual(abs(edge - invite), 1)
+
+    def test_high_contrast_tv_keeps_colours_and_a_scannable_code(self):
+        ctx = self.browser.new_context(viewport={"width": 960, "height": 540}, forced_colors="active")
+        self.addCleanup(ctx.close)
+        ctx.route("**/*", local_file)
+        h = ctx.new_page()
+        h.goto(BASE + "host.html?local=1")
+        h.wait_for_function("!!window.__joinUrl")
+        h.click("#open")
+        css = "s => getComputedStyle(document.querySelector(s)).backgroundColor"
+        self.assertEqual(h.evaluate(css, "#largeQR"), "rgb(255, 255, 255)")
+        self.assertEqual(h.evaluate(css, "#games .on"), "rgb(255, 207, 50)")
+        self.assertTrue(h.evaluate("document.querySelector('#largeQR img').naturalWidth > 0"))
+
+    def test_nothing_stops_you_at_the_edge_of_the_pan(self):
+        h = self.host()
+        got = h.evaluate("""() => { const x = __game; x.addBot(); x.addBot(); x.addBot(); const P = [...x.players.values()], out = [];
+          for (const p of P) { p.bot = false; p.connected = true; p.seen = 1e15; }
+          Object.assign(P[0], { x: 0, y: 425, vx: 0, vy: 200 }); x.run(.3); out.push(P[0].fall >= 0);          // the lobby lets you fall
+          x.run(1.4); out.push(P[0].fall < 0 && P[0].alive && Math.hypot(P[0].x, P[0].y) < 300);                 // and puts you back
+          x.startMatch(); for (let i = 0; i < 99 && x.phase !== 'play'; i++) x.run(.1);
+          for (const p of P) { p.bot = false; p.connected = true; p.vx = p.vy = 0; }
+          Object.assign(P[0], { x: 0, y: 380 }); Object.assign(P[1], { x: 0, y: 0 }); Object.assign(P[2], { x: 200, y: 0 });
+          out.push(x.game.mood(x.api, P[0]) === 'scared' && !!x.game.status(x.api, P[0]).hot && x.game.mood(x.api, P[1]) !== 'scared');
+          P[0].y = 431; x.run(.05); out.push(P[0].fall >= 0 && !P[0].burn);                                      // over the edge
+          x.G.panR = 180; x.run(.05); out.push(P[2].fall >= 0 && P[2].burn);                                     // on the red-hot metal
+          return out; }""")
+        self.assertEqual(got, [True] * 5)
+
     def test_rejoin_resumes_same_round_and_score(self):
         h = self.host()
         p = self.join(h)
@@ -439,8 +480,8 @@ class Eggcade(unittest.TestCase):
 
     def test_tv_join_code_can_be_enlarged_again(self):
         h = self.host()
-        h.wait_for_selector('#invite svg')
-        size = h.locator('#invite svg').bounding_box()
+        h.wait_for_selector('#invite img')
+        size = h.locator('#invite img').bounding_box()
         self.assertGreater(min(size['width'],size['height']), 200)
         # Decode the rendered pixels, including the white quiet zone.
         h.add_script_tag(url=BASE + "vendor/jsQR.js")
@@ -613,11 +654,11 @@ class Eggcade(unittest.TestCase):
           const ids=[];
           for(let i=0;i<16;i++){
             ids.push(x.game.id);
-            const previous=x.game.over;
-            x.game.over=()=>[];
-            x.run(6);
-            x.game.over=previous;
-            x.run(3.1);
+            const game=x.game, previous=game.over;
+            game.over=()=>[];
+            for(let n=0;n<200&&x.phase!=='roundEnd';n++) x.run(.1); // games may start in their own way, so wait for each to really end
+            game.over=previous;
+            for(let n=0;n<200&&x.phase!=='countdown';n++) x.run(.1);
           }
           return ids;
         }""")

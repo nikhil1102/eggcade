@@ -225,14 +225,14 @@ function onMsg(m) {
       break;
     case 'hit': sfx.bonk(m.k); buzz(m.k > 0.5 ? [40, 30, 60] : 35); mood = 'dash'; moodUntil = performance.now() + 300; ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'out': sfx.fall(); sfx.crack(); buzz([120, 60, 200]); break;
-    case 'fx': cue(m.s); if (m.buzz) buzz(m.buzz); flashNote(m.text, 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
+    case 'fx': cue(m.s); if (m.buzz) buzz(m.buzz); flashNote(m.text, m.hold || 900); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'buzz': cue(m.s); buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'full': failJoin('This game is full (8 eggs). Wait for the next one!', 'full'); break;
   }
 }
 // iPhones can't vibrate from a web page, so hits and turns are also heard. The screen names the sound;
-// a message without one stays silent, because some are secrets (being spoiled in Rotten Egg).
-const cue = s => { if (['turn', 'caught', 'hot'].includes(s)) sfx[s](); };
+// a message without one stays silent, because some are secrets. In Rotten Egg every phone gets the same 'check' sound together.
+const cue = s => { if (['turn', 'caught', 'hot', 'check'].includes(s)) sfx[s](); };
 function phaseSound(m) {
   if (m.phase === 'roundEnd' && m.won) sfx.win();
   else if (m.phase === 'board' && m.party?.gain) setTimeout(sfx.points, 900); // as the numbers count up on the screen
@@ -292,6 +292,8 @@ function render() {
     big = s.menu ? 'Paused on the big screen' : s.paused ? 'Bring the big screen back' : `Waiting for ${s.waitFor ? `the ${s.waitFor}` : 'players'} to reconnect`;
   }
   ui.status.textContent = status;
+  const role = s.phase === 'play' && s.alive && !s.spectator && !(s.waiting || s.paused || s.menu) ? s.word || '' : '';
+  $('#word').textContent = role; $('#word').hidden = !role;
   if (s.waiting || s.paused || s.menu || performance.now() >= noteUntil) ui.big.textContent = big;
   if (s.phase === 'countdown') calibrate(); // start every round from a comfortable neutral
 }
@@ -509,7 +511,7 @@ function loop(t) {
   const m = now < moodUntil ? mood : (st.phase === 'play' || st.phase === 'countdown') && !st.alive ? 'out' : st.phase === 'matchEnd' && st.won ? 'win' : 'calm';
   blink -= 1 / 60; if (blink < -3) blink = 0.12;
   ag.clearRect(0, 0, 240, 240);
-  drawEgg(ag, 120 + a.x * 14, 128 + a.y * 14, 82, me.color, { mood: m, look: [a.x, a.y], blink: blink > 0, cracked: m === 'out' ? 1 : 0 });
+  drawEgg(ag, 120 + a.x * 14, 128 + a.y * 14, 82, st.role === 'rotten' && st.phase === 'play' ? '#9bd12e' : me.color, { mood: m, look: [a.x, a.y], blink: blink > 0, cracked: m === 'out' ? 1 : 0 });
   ui.meter.style.width = `${Math.round(Math.max(motionOk ? motionLevel : 0, tapLevel) * 100)}%`;
   const left = Math.max(0, cdUntil - now) / 1200;
   ui.ring.style.strokeDashoffset = String(289 * left);

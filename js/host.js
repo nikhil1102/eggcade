@@ -140,9 +140,9 @@ function showJoin(c) {
   const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const url = `${base}play.html?room=${c}${LOCAL ? '&local=1' : ''}`;
   el.code.innerHTML = [...c].map(ch => `<b>${esc(ch)}</b>`).join(''); // one tile per letter, like entering initials
-  el.url.textContent = base.replace(/^https?:\/\//, '') + 'play.html';
+  el.url.innerHTML = esc(base.replace(/^https?:\/\//, '') + 'play.html').replace(/\//g, '/<wbr>'); // a long address breaks between its parts, not mid-word
   const q = qrcode(0, 'M'); q.addData(url); q.make();
-  $('#miniQR').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $('#miniQR').innerHTML = `<img alt="" src="data:image/svg+xml,${encodeURIComponent(q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }))}">`; // a picture, white edge included, so no browser can recolour it
   $('#largeQR').innerHTML = $('#miniQR').innerHTML;
   $('#codeHint').hidden = false;
   $('#largeCode').innerHTML = el.code.innerHTML;
@@ -302,7 +302,7 @@ function sendState(p) {
     // Who won is decided by the player's own session id, never by a name someone else could take.
     won: lastWinners.some(w => w.pid === p.pid), place: result?.places.find(q => q.pid === p.pid)?.place, result: publicResult(result),
     game: gm ? gm.name : pickName(), controls: gm ? gm.controls : 'roll', zones: !gm || gm.zones !== false, tip: gm?.tip,
-    color: colorOf(p), big: extra.big, status: extra.status, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
+    color: colorOf(p), big: extra.big, status: extra.status, word: extra.word, role: extra.role, hot: !!extra.hot, boss: p === boss(), picked, games: GAME_LIST, canBot: players.size < MAX_PLAYERS });
 }
 const broadcastState = () => players.forEach(sendState);
 const rank = () => [...players.values()].sort((a, b) => b.score - a.score);
@@ -462,7 +462,7 @@ function toLobby() {
 }
 function spawnLobby(p) {
   const a = p.ci * Math.PI / 4, d = 215; // each colour has its own spot, so nobody lands on anybody
-  Object.assign(p, { x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, alive: true, fall: -1, cracked: false, dashT: 0, cd: 0 });
+  Object.assign(p, { x: Math.cos(a) * d, y: Math.sin(a) * d, vx: 0, vy: 0, alive: true, fall: -1, burn: false, cracked: false, dashT: 0, cd: 0 });
 }
 
 /* ---------- physics ---------- */
@@ -480,7 +480,7 @@ function inputOf(p, now) {
   return p.in;
 }
 function tryDash(p) {
-  if (!(phase === 'lobby' || (phase === 'play' && game.controls === 'roll')) || !p.alive || p.fall >= 0 || p.cd > 0) return;
+  if (!(phase === 'lobby' || (phase === 'play' && game.controls === 'roll' && game.speed?.(api, p) !== 0)) || !p.alive || p.fall >= 0 || p.cd > 0) return;
   const i = p.bot ? (p.lastIn || ZERO) : inputOf(p, performance.now());
   let dx = i.x, dy = i.y, l = Math.hypot(dx, dy);
   if (l < 0.2) {
@@ -556,7 +556,7 @@ function step(dt) {
   }
   if (phase === 'play') gm.step(api, dt, eggs);
   gm.contain?.(api, eggsNow(), phase === 'play');
-  for (const p of players.values()) if (p.fall >= 0) { p.fall += dt; p.x += p.vx * dt * 0.5; p.y += p.vy * dt * 0.5; if (p.fall > 0.55 && !p.cracked) { p.cracked = true; sfx.crack(); fry(p); } }
+  for (const p of players.values()) if (p.fall >= 0) { p.fall += dt; if (p.burn) { p.vx *= .86; p.vy *= .86; } p.x += p.vx * dt * 0.5; p.y += p.vy * dt * 0.5; if (phase === 'lobby' && p.fall > 1.1) { spawnLobby(p); continue; } if (p.fall > 0.55 && !p.cracked) { p.cracked = true; sfx.crack(); fry(p); } }
   for (const f of fried) f.t += dt;
   if (!REDUCED) for (const p of players.values()) wobble(p, dt);
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.t -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; if (q.t <= 0) parts.splice(i, 1); }
@@ -565,6 +565,7 @@ function step(dt) {
   phaseT += dt;
   if (phase === 'countdown') {
     if (phaseT < introT) { if (tick.last !== 'intro') { tick.last = 'intro'; intro(); sfx.swoosh(); } }
+    else if (game.ownStart) { tick.last = null; hideBanner(); setPhase('play'); }
     else {
       const n = 3 - Math.floor(phaseT - introT);
       if (n !== tick.last) { tick.last = n; if (n > 0) { banner(n, practice?.tip || game.tip); sfx.beep(false); } }
@@ -580,10 +581,15 @@ function step(dt) {
 }
 const tick = { last: null };
 
+// Over the edge (with a push outward, or a slow egg would sink into the metal), or fried on the spot if there is metal under it.
+function tumble(p) {
+  p.fall = 0; p.cracked = false; p.alive = true; p.burn = !!cur().drop && !cur().drop(api, p);
+  if (cur().drop && !p.burn) { const d = Math.hypot(p.x, p.y) || 1, nx = p.x / d, ny = p.y / d, more = Math.max(0, 230 - (p.vx * nx + p.vy * ny)); p.vx += nx * more; p.vy += ny * more; }
+  sfx.fall(); if (phase === 'lobby' && !p.bot) net.send(p.pid, { t: 'out' });
+}
 function knockOut(p) {
   if (p.fall >= 0) return;
-  p.fall = 0; p.cracked = false; p.outAt = playT; p.alive = true; // alive stays true until the fall ends, so we can draw it
-  sfx.fall();
+  p.outAt = playT; tumble(p); // alive stays true until the fall ends, so we can draw it
   if (!p.bot) net.send(p.pid, { t: 'out' });
   const key = roundKey;
   setTimeout(() => { if (key !== roundKey) return; p.alive = false; sendState(p); renderScore(); }, 900);
@@ -591,13 +597,14 @@ function knockOut(p) {
 }
 // An egg leans the way it is going and wobbles upright again. Only the picture moves; the physics never see it.
 function wobble(p, dt) {
-  const want = Math.max(-.3, Math.min(.3, p.vx / 1300)); // a soft spring with a little overshoot
+  let want = Math.max(-.3, Math.min(.3, p.vx / 1300)); // a soft spring with a little overshoot
+  const fear = cur().teeter?.(api, p) || 0; if (fear && p.fall < 0) { want += fear * (Math.sin(phaseT * 34 + p.ci) * .16 + p.x / R0 * .16); } // arms out, trying not to go over
   p.leanV = (p.leanV || 0) + ((want - (p.lean || 0)) * 190 - (p.leanV || 0) * 11) * dt; p.lean = (p.lean || 0) + p.leanV * dt;
 }
 const fried = []; // what is left of the eggs that went out this round
 function fry(p) {
-  const d = Math.hypot(p.x, p.y), k = Math.min(1, (R0 - 44) / (d || 1));
-  if (cur().fry) fried.push({ x: p.x * k, y: p.y * k, a: Math.random() * 6, t: 0 });
+  const d = Math.hypot(p.x, p.y) || 1, off = cur().drop && !p.burn, k = off ? (R0 + 52) / d : Math.min(1, (R0 - 44) / d); // off the pan it lands on the burner, half underneath
+  if (cur().fry && phase !== 'lobby') fried.push({ x: p.x * k, y: p.y * k, a: Math.random() * 6, t: 0, off });
   if (!REDUCED) for (let i = 0; i < 14; i++) { const a = Math.random() * 7, v = 90 + Math.random() * 330, t = .5 + Math.random() * .5; parts.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t, t0: t, c: colorOf(p), r: 6 + Math.random() * 8, shard: Math.random() * 6 }); }
 }
 function puff(x, y, c, sp) { if (REDUCED) return; const a = Math.random() * 7, v = sp * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0.5, t0: 0.5, c, r: 3 + Math.random() * 4 }); }
@@ -606,7 +613,7 @@ function flash(big, small, ms = 1200) { banner(big, small); const key = roundKey
 
 // What a game module is allowed to touch.
 const api = {
-  EGG_R, players, sfx, puff, bubble, knockOut, tryDash, wallCircle, wallRect, flash,
+  EGG_R, players, sfx, puff, bubble, knockOut, tumble, tryDash, wallCircle, wallRect, flash,
   eggs: eggsNow, sync() { broadcastState(); renderHud(); },
   send: (p, m) => { if (!p.bot) net.send(p.pid, m); },
   shake: k => { if (!REDUCED) shake = Math.max(shake, k); },
@@ -648,7 +655,7 @@ function draw(t) {
   const gm = cur(), view = typeof gm.view === 'function' ? gm.view(api) : gm.view, R = gm.eggR || EGG_R;
   const lobbyOpen = phase === 'lobby' && !el.lobby.classList.contains('away');
   const narrow = W <= 760;
-  const vw = lobbyOpen && !narrow ? W - el.lobby.offsetWidth : W;
+  const vw = lobbyOpen && !narrow ? W - el.lobby.getBoundingClientRect().width : W;
   const vh = solo ? H - 100 : lobbyOpen && narrow ? H - el.lobby.offsetHeight : H;
   const top = phase === 'lobby' ? 0 : topEl.offsetHeight + 18; // room for the score chips and the game's own counter
   // Portrait solo uses the same course and physics, projected toward the top.
@@ -665,10 +672,15 @@ function draw(t) {
   if (gm.table) backdrop(g, gm.table, W, H, sh[0] * .4, sh[1] * .4);
   g.translate(cam.x + sh[0], cam.y + sh[1]); g.scale(cam.s, cam.s);
 
+  const splat = f => { const k = Math.min(1, f.t / .22), s = .8 * (REDUCED ? 1 : k * (1 + .5 * Math.sin(k * Math.PI))); g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.fillStyle = 'rgba(8,3,26,.3)'; g.beginPath(); g.ellipse(3, 5, 58 * s, 50 * s, 0, 0, 7); g.fill(); prop(g, 'fried', 0, 0, s); g.restore(); };
+  // Whatever went over the edge is below the pan, so it is drawn first and the pan hides its share.
+  const below = p => p.fall > .1 && !p.burn && !!gm.drop;
+  for (const f of fried) if (f.off) splat(f);
+  for (const p of players.values()) if (below(p)) { g.globalAlpha = Math.max(0, 1 - Math.max(0, p.fall - .5) * 3); drawEgg(g, p.x, p.y, R * 1.1 * Math.max(.4, 1 - p.fall * .75), colorOf(p), { mood: 'out', cracked: p.cracked ? 1 : 0, lean: p.fall * 5 * (p.x < 0 ? -1 : 1) }); g.globalAlpha = 1; }
   gm.draw(api, g, t, vertical);
   if (vertical) { g.save(); g.rotate(-Math.PI/2); }
 
-  for (const f of fried) { const k = Math.min(1, f.t / .22), s = .8 * (REDUCED ? 1 : k * (1 + .5 * Math.sin(k * Math.PI))); g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.fillStyle = 'rgba(8,3,26,.3)'; g.beginPath(); g.ellipse(3, 5, 58 * s, 50 * s, 0, 0, 7); g.fill(); prop(g, 'fried', 0, 0, s); g.restore(); }
+  for (const f of fried) if (!f.off) splat(f);
   for (const q of parts) { // oil bubbles & sparks
     const k = q.t / q.t0;
     if (q.c === 'oil') { g.strokeStyle = `rgba(255,235,190,${0.35 * k})`; g.lineWidth = 1.5; g.beginPath(); g.arc(q.x, q.y, q.r * (1.6 - k), 0, 7); g.stroke(); }
@@ -682,13 +694,14 @@ function draw(t) {
   if (vertical) g.restore();
 
   // eggs, back to front
-  const list = [...players.values()].filter(p => p.alive || p.fall >= 0).sort((a, b) => a.y - b.y);
+  const list = [...players.values()].filter(p => (p.alive || p.fall >= 0) && !below(p)).sort((a, b) => a.y - b.y);
   const big = gm.controls === 'roll' && gm.physics !== false ? 1.1 : 1; // drawn a touch larger than they collide, for the sofa
   const leader = phase !== 'lobby' ? rank()[0] : null, tags = [];
   for (const p of list) {
     const c = colorOf(p);
     let r = R, alpha = 1, mood = 'calm';
-    if (p.fall >= 0) { r = R * Math.max(0.2, 1 - p.fall * 0.7); alpha = Math.max(0, 1 - p.fall * 1.1); mood = 'out'; }
+    if (p.fall >= 0 && p.burn) { alpha = Math.max(0, 1 - Math.max(0, p.fall - .5) * 8); mood = 'out'; r = R * (1 - .1 * Math.sin(p.fall * 40) * Math.max(0, 1 - p.fall)); } // it dances on the hot metal, then it is breakfast
+    else if (p.fall >= 0) { r = R * Math.max(0.2, 1 - p.fall * 0.7); alpha = Math.max(0, 1 - p.fall * 1.1); mood = 'out'; }
     else if (phase === 'matchEnd' || phase === 'roundEnd') mood = lastWinners.some(w => w.pid === p.pid) ? 'win' : 'calm';
     else if (p.dashT > 0 || p.hitT > 0) mood = 'dash';
     else mood = gm.mood?.(api, p) || 'calm';
@@ -730,8 +743,9 @@ function music() {
   conduct({
     song, hush: stopped || phase === 'roundEnd',
     heat: live ? game.heat?.(api) ?? playT / 60 : phase === 'board' && round === run.length - 1 ? .7 : 0,
-    build: phase === 'countdown' && !stopped ? Math.min(1, phaseT / (introT + 3)) : null,
+    build: phase === 'countdown' && !stopped ? Math.min(1, phaseT / (introT + (game.ownStart ? .1 : 3))) : null,
     freeze: live && !stopped && !!game.hush?.(api),
+    chant: live && !stopped ? game.chant?.(api) : null,
   });
 }
 function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }

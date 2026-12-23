@@ -17,7 +17,7 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 - **Quick setup.** Scan the code, type a name, go. Nobody downloads an app.
 - **Never short of players.** Bots fill the empty seats and give them up when a real person joins.
 - **One champion for the night.** Party Mode deals a run of different games and keeps score between them.
-- **3D arenas, music and sound.** Every game has its own place: a hot pan on the hob, a dustbin lid in the alley, a barbecue, a picnic plate. The music follows the round, and phones make their own sounds.
+- **3D arenas, music and sound.** Every game has its own place: a hot pan on the hob, a dustbin lid in the alley, a barbecue, a picnic plate. The music is soft and follows the round, and phones make their own sounds.
 - **Static hosting.** Serve the game over HTTPS. You don’t need to run a game server. Players need internet access to connect.
 
 ## The games
@@ -26,7 +26,7 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 |---|---|---|
 | Pan Rumble | Bump the other eggs off the hot pan. Last egg standing wins. | Tilt to roll, tap to dash |
 | Tomato Tennis | Two teams rally a tomato over the net. Your egg runs to the ball; you swing when it says SWING! First team to 5 points. | Swing the phone, or tap |
-| Rotten Egg | One egg is secretly rotten and spoils everyone it bumps. They join in. Stay fresh until the clock runs out. | Tilt to roll, and keep your screen to yourself |
+| Rotten Egg | Your phone tells you in secret if you are fresh or rotten. Rotten eggs bump the others to spoil them, and spoiled eggs join in. Fresh eggs win if one lasts until the clock runs out. | Tilt to roll, and keep your screen to yourself |
 | Chef's Looking | Race across the counter while the chef's back is turned. When the chef looks, anyone still moving goes back to the start. | Tilt to run, hold flat to freeze |
 | Egg Curling | Take turns sliding your egg toward the plate and knocking the others off it. Closest to the middle wins. | Swing to aim, swing again for power |
 | Butter Ball | Two teams knock the butter into the other goal. First to two goals wins. If overtime ends level, the team that pushed the butter into the other half wins. A dead center finish is a draw. | Tilt to roll, tap to dash |
@@ -39,8 +39,8 @@ Pick **Shuffle** to cycle through the full lineup in random order before repeati
 
 | | |
 |---|---|
-| ![Pan Rumble: three eggs left on the hot pan as a fourth tumbles over the edge, with two fried eggs where others landed](docs/screenshots/pan-rumble.jpg) **Pan Rumble** | ![Tomato Tennis: the tomato drops towards a player waiting to swing](docs/screenshots/tomato-tennis.jpg) **Tomato Tennis** |
-| ![Rotten Egg: the reveal on a slimy dustbin lid, showing who started it](docs/screenshots/rotten-egg.jpg) **Rotten Egg** | ![Chef's Looking: the chef has turned round and sent a moving egg back to the start](docs/screenshots/chefs-looking.jpg) **Chef's Looking** |
+| ![Pan Rumble: two scared eggs at the glowing edge of a flat pan, with three fried eggs in the flames where others fell](docs/screenshots/pan-rumble.jpg) **Pan Rumble** | ![Tomato Tennis: the tomato drops towards a player waiting to swing](docs/screenshots/tomato-tennis.jpg) **Tomato Tennis** |
+| ![Rotten Egg: the TV says to check your phone, and shows what fresh and rotten eggs have to do](docs/screenshots/rotten-egg.jpg) **Rotten Egg** | ![Chef's Looking: the chef has turned round and sent a moving egg back to the start](docs/screenshots/chefs-looking.jpg) **Chef's Looking** |
 | ![Egg Curling: three eggs thrown at the target and three waiting](docs/screenshots/egg-curling.jpg) **Egg Curling** | ![Butter Ball: two teams chasing the butter](docs/screenshots/butter-ball.jpg) **Butter Ball** |
 | ![Hot Pepper: two eggs holding burning peppers on a barbecue](docs/screenshots/hot-pepper.jpg) **Hot Pepper** | ![Crumb Grab: eggs racing for crumbs on a picnic plate](docs/screenshots/crumb-grab.jpg) **Crumb Grab** |
 

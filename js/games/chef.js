@@ -1,5 +1,6 @@
 import { rr, clock } from './pan.js';
 import { art, stage, prop, turnFrame } from '../art3d.js';
+import { musicOn } from '../music.js';
 
 // Chef's Looking. Race across the counter while the chef's back is turned. When the chef turns round,
 // any egg still moving is caught and sent back to the start. First egg over the line wins.
@@ -8,10 +9,10 @@ const say = (G, x, y, text, color = '#fff6e6') => G.fx.push({ x, y, text, color,
 
 function line(list) { list.forEach((p, i) => { p.x = START; p.y = (i - (list.length - 1) / 2) * Math.min(150, (HH * 2 - 90) / list.length); p.vx = p.vy = 0; }); }
 function turn(c, mode) {
-  const G = c.G; G.mode = mode; G.t = 0;
-  if (mode === 'go') { G.len = 1.2 + Math.random() * 1.8; c.sfx.beep(true); }
-  else if (mode === 'warn') { G.len = WARN; c.sfx.beep(false); for (const p of c.eggs()) { c.send(p, { t: 'buzz', p: [70] }); p.react = Math.random() < 0.16 ? 0.5 + Math.random() * 0.5 : Math.random() * 0.3; } }
-  else { G.len = 1.5 + Math.random() * 1.3; c.sfx.brake(); }
+  const G = c.G; G.mode = mode; G.t = 0; if (mode === 'warn') G.sung = G.len;
+  if (mode === 'go') { G.len = 1.2 + Math.random() * 1.8; G.turns++; if (!musicOn()) c.sfx.beep(true); } // his song starts again: that is the signal
+  else if (mode === 'warn') { G.len = WARN; c.sfx.creak(); for (const p of c.eggs()) { c.send(p, { t: 'buzz', p: [70] }); p.react = Math.random() < 0.16 ? 0.5 + Math.random() * 0.5 : Math.random() * 0.3; } }
+  else { G.len = 1.5 + Math.random() * 1.3; c.sfx.stare(); }
   c.sync();
 }
 
@@ -54,7 +55,7 @@ export default {
   tip: 'Tilt to run · freeze when the chef looks',
   table: 'bg-table',
   view: { w: HW + 190, h: HH + 80 },
-  setup(c, list) { line(list); return { mode: 'go', t: 0, len: 2.4, time: TIME, fx: [], done: null }; },
+  setup(c, list) { line(list); return { mode: 'go', t: 0, len: 2.4, time: TIME, turns: 0, fx: [], done: null }; },
   speed() { return SLOW; },
   step(c, dt, eggs) {
     const G = c.G;
@@ -77,6 +78,8 @@ export default {
   rank: (c, p) => p.x,
   heat: c => Math.max(0, ...c.eggs().map(p => (p.x - START) / (FINISH - START))),
   hush: c => c.G.mode === 'look', // musical statues: the band stops dead when the chef looks
+  // He sings while his back is turned, and the long last note is always cut dead by his stare. A short turn is a fast song, and it creeps up in pitch.
+  chant(c) { const G = c.G; return G.mode === 'look' ? null : { id: G.turns, up: Math.min(5, G.turns), long: (G.mode === 'go' ? G.len : G.sung) + WARN, at: G.mode === 'go' ? G.t / (G.len + WARN) : (G.sung + G.t) / (G.sung + WARN) }; },
   mood(c, p) { return c.G.mode === 'look' ? 'scared' : null; },
   hud(c) { const G = c.G; return `<b style="color:${G.mode === 'go' ? '#3df2a0' : '#ff5a4e'}">${G.mode === 'go' ? 'GO!' : 'FREEZE!'}</b><small>${clock(G.time)}</small>`; },
   status(c, p) { return c.G.mode === 'go' ? { big: 'GO! Tilt to run' } : { big: 'FREEZE! Hold still', hot: true }; },

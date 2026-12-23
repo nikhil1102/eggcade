@@ -64,8 +64,8 @@ function drawPan3d(g, t, panR, hot) {
   g.fillStyle = glow; g.beginPath(); g.arc(0, 14, R0 + 150, 0, 7); g.fill();
   for (let i = 0; i < 48; i++) {
     const a = i / 48 * Math.PI * 2, f = .86 + .14 * Math.sin(t / 70 + i * 2.3) + .06 * Math.sin(t / 31 + i);
-    g.save(); g.rotate(a); g.translate(R0 + 46, 0);
-    for (const [w, h, c] of [[13, 52, 'rgba(60,120,255,.55)'], [8, 34, 'rgba(120,205,255,.8)'], [4, 17, 'rgba(245,252,255,.95)']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, -w); g.quadraticCurveTo(h * f * .5, -w, h * f, 0); g.quadraticCurveTo(h * f * .5, w, 0, w); g.fill(); }
+    g.save(); g.rotate(a); g.translate(R0 + 4, 4 * Math.cos(a)); // they lick up past the edge you could fall over
+    for (const [w, h, c] of [[17, 80, 'rgba(60,110,255,.6)'], [11, 56, 'rgba(110,200,255,.85)'], [5, 34, 'rgba(255,214,150,.95)']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, -w); g.quadraticCurveTo(h * f * .5, -w, h * f, 0); g.quadraticCurveTo(h * f * .5, w, 0, w); g.fill(); }
     g.restore();
   }
   if (!stage(g, 'pan')) return false;

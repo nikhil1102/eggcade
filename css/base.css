@@ -8,7 +8,7 @@
 }
 [hidden]{ display:none !important }
 * { box-sizing:border-box; min-width:0 }
-html { background:var(--ink); color-scheme:dark }
+html { background:var(--ink); color-scheme:dark; forced-color-adjust:none } /* some TVs repaint pages in a high-contrast palette: colours tell players apart here, and it turned the QR code inside out */
 body {
   margin:0; color:var(--cream); font:700 17px/1.45 var(--body);
   background:radial-gradient(ellipse at 62% 30%, #35216b, transparent 68%), #191134;

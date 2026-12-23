@@ -176,3 +176,9 @@ input, select, #meter, #meter i, .finder, #diag { border-radius:14px }
 .sheet ol { margin:0; padding:0; list-style:none; counter-reset:step; display:grid; gap:10px; text-align:left }
 .sheet li { counter-increment:step; position:relative; min-height:30px; padding:4px 0 0 42px; line-height:1.4; font-weight:700 }
 .sheet li::before { content:counter(step); position:absolute; left:0; top:0; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font:400 16px/1 var(--display); color:var(--ink); background:var(--yolk) }
+
+/* A secret role: huge on the phone in your hand, but the same background for everyone, so it can't be read across the room. */
+#word { font:400 clamp(34px, 12vw, 58px)/1 var(--display); text-align:center; color:var(--ink); pointer-events:none; position:relative }
+#word[hidden] { display:none }
+@media (max-height:700px) { #word { font-size:34px } }
+@media (orientation:landscape) and (max-height:550px) { #word { font-size:clamp(24px, 8vh, 36px) } }

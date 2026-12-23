@@ -187,6 +187,41 @@ class Party(unittest.TestCase):
         # and the real message carries no sound name
         self.assertNotIn("s:", h.evaluate("fetch('js/games/rotten.js').then(r => r.text()).then(t => t.match(/You got spoiled.*/)[0])"))
 
+    def test_rotten_egg_tells_each_phone_its_role_before_anyone_can_move(self):
+        h = self.party_host()
+        p = self.join(h)
+        h.wait_for_function("__game.players.size === 1")
+        h.evaluate("""() => { const x = __game; x.setPicked('rotten'); for (let i = 0; i < 3; i++) x.addBot(); x.startMatch(); until('play');
+          const P = [...x.players.values()]; for (const q of P) q.rot = q === P[1]; x.G.zero = P[1]; x.api.sync();
+          window.at = P.map(q => [q.x, q.y]); x.api.tryDash(P[0]); x.run(4); }""")
+        p.wait_for_function("document.querySelector('#word').textContent.includes('fresh')")
+        self.assertTrue(h.evaluate("[...__game.players.values()].every((q, i) => Math.hypot(q.x - at[i][0], q.y - at[i][1]) < 2)"))
+        self.assertEqual(h.evaluate("__game.G.stage"), "hide")
+        # a bump spoils a moment later, every phone hears it, and the role stays on the spoiled phone
+        got = h.evaluate("""() => { const x = __game, P = [...x.players.values()], heard = [], send = x.api.send;
+          x.run(2.2); for (const q of P) q.bot = false;
+          P[1].rotT = 0; x.api.send = (q, m) => heard.push([P.indexOf(q), m.t, m.s || '']);
+          x.game.onBump(x.api, P[0], P[1]); const early = P[0].rot; for (let i = 0; i < 60 && !P[0].rot; i++) x.game.step(x.api, 1 / 60, P);
+          x.api.send = send; x.api.sync(); return [x.G.stage, early, P[0].rot, heard]; }""")
+        self.assertEqual(got[:3], ["hunt", False, True])
+        self.assertEqual(sorted(m[0] for m in got[3] if m[1] == "buzz" and m[2] == "check"), [0, 1, 2, 3])
+        p.wait_for_function("document.querySelector('#word').textContent.includes('rotten')")
+        self.assertTrue(p.is_visible("#word"))
+
+    def test_chef_song_fits_every_turn(self):
+        h = self.party_host(3)
+        got = h.evaluate("""() => { const x = __game; x.setPicked('chef'); x.startMatch(); until('play');
+          const verses = new Map(); let bad = 0;
+          for (let i = 0; i < 1200; i++) { x.G.done = null; for (const p of x.players.values()) p.x = -500; x.G.time = 50; x.run(1 / 60);
+            const c = x.game.chant(x.api);
+            if (!!c === (x.G.mode === 'look')) bad++;
+            if (c) { const v = verses.get(c.id) || []; if (v.length && c.at < v[v.length - 1]) bad++; v.push(c.at); verses.set(c.id, v); } }
+          const done = [...verses.values()].slice(0, -1);
+          return [bad, done.length, done.every(v => v[v.length - 1] > .97 && v[v.length - 1] <= 1.02)]; }""")
+        self.assertEqual(got[0], 0)
+        self.assertGreater(got[1], 2)
+        self.assertTrue(got[2])
+
     def test_music_plays_stops_for_the_chef_and_can_be_turned_off(self):
         self.context.add_init_script(self.COUNT_SOUND)
         h = self.party_host(3)
