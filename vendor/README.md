@@ -12,4 +12,4 @@ These files match the published npm packages byte for byte. Each file retains it
 
 Run `shasum -a 256 -c vendor/SHA256SUMS` from the project root to verify the bundled files. When upgrading, check the distribution files and notices, update the checksums and run the browser tests.
 
-The art tool (`tools/art/`) uses [Three.js 0.169.0](https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js) ([MIT](licenses/three.txt)). So does Night Heist. The egg games never load it.
+The art tool (`tools/art/`) uses [Three.js 0.169.0](https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js) ([MIT](licenses/three.txt)). The game never loads it.

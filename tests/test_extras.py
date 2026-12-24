@@ -77,8 +77,7 @@ class Extras(unittest.TestCase):
         # nothing on the big screen gives a mission away, and no message carries somebody else's
         self.assertFalse(h.evaluate("j => Object.values(j).some(([, text]) => document.body.textContent.includes(text))", jobs))
         leaks = h.evaluate("""jobs => { const all = Object.values(jobs), bad = []; let own = 0;
-          // two phones can be dealt the same job, so ask whether the phone it went to holds that job
-          for (const s of sent) for (const text of new Set(all.map(j => j[1]))) if (s.includes(JSON.stringify(text).slice(1, -1))) { const { to } = JSON.parse(s); if (all.some(j => j[0] === to && j[1] === text)) own++; else bad.push(s); }
+          for (const s of sent) for (const [pid, text] of all) if (s.includes(JSON.stringify(text).slice(1, -1))) { if (s.includes(pid)) own++; else bad.push(s); }
           return { bad, own }; }""", jobs)
         self.assertEqual(leaks["bad"], [])
         self.assertGreater(leaks["own"], 0)

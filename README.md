@@ -33,12 +33,6 @@ Open one link on the big screen, scan the code, and up to 8 phones become motion
 | Hot Pepper | Bump someone to pass a burning pepper. Four or more eggs start with two peppers. Holding one when it pops puts you out. | Tilt to roll, tap to dash |
 | Crumb Grab | Grab the most crumbs in 45 seconds. Bump the others to make them spill. | Tilt to roll, tap to dash |
 
-### Night Heist
-
-A separate game with no eggs in it. Open [Night Heist](https://nikhil1102.github.io/eggcade/heist.html) on the TV and scan the code. The screen is a dark 3D museum and every phone, up to 8, is a torch. Point it at the raccoons and keep the light on one to catch it before it leaves with a treasure. Press and hold for a narrow beam that catches faster. A night lasts 90 seconds. It needs a browser with WebGL 2 on the big screen; phones can aim by motion or by finger.
-
-![Night Heist: eight coloured torch beams cross a dark museum with a dinosaur skeleton, paintings and a raccoon](docs/screenshots/night-heist.jpg)
-
 Pick **Party Mode**, the default, for a night with one champion. It plays 3, 5 or 8 different games, every place scores points and the last game counts double.
 
 Two optional twists are in the lobby under **Extras**, and both are off until you turn them on. In Party Mode, **Secret missions** gives each phone a private job for the next game, worth bonus points. **Revenge** lets players who are knocked out throw food at the ones still playing.
