@@ -3,7 +3,7 @@ import { rr, dress } from './pan.js';
 import { art, stage, prop, turnFrame } from '../art3d.js';
 
 // Tomato Tennis. Two teams rally a cherry tomato over the net. Eggs run to the ball by themselves;
-// the player's only job is to swing at the right moment. Each side hits in rotation, so 2 to 8 can play.
+// the player's only job is to swing at the right moment. Each side hits in rotation, so 2 to 12 can play.
 const HW = 540, HH = 290, WIN = 5, RUN = 430, WINDOW = 0.34, BOUNCE = 0.66, R = 34;
 const TEAMS = [{ name: 'Red team', c: '#ff5a4e' }, { name: 'Blue team', c: '#3b8cff' }];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -297,7 +297,7 @@ export default {
       g.lineWidth = 6; g.strokeStyle = '#17120f'; g.strokeText(f.text, f.x, f.y - f.t * 50); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - f.t * 50);
     }
     g.globalAlpha = 1;
-    if (G.phase === 'dead' && G.call) {
+    if (G.phase === 'dead' && G.call && c.phase === 'play') { // the winner's banner needs this spot
       const s = Math.min(1, G.call.t * 6);
       g.font = `800 ${Math.round(92 * (0.6 + 0.4 * s))}px Titan, system-ui`;
       g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(G.call.text, 0, 30); g.fillStyle = G.call.c; g.fillText(G.call.text, 0, 30);

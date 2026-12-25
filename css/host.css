@@ -444,3 +444,25 @@ img.cover { height:auto }
 #board.secrets { padding-bottom:max(64px,7.5vh) }
 .secrets .rows { --row:min(9vh,104px,(78vh - 88px)/var(--n)) }
 @media (min-width:761px) and (max-width:1050px) { .row { gap:7px } .row .ghost { padding-inline:12px } #start { padding-inline:10px } }
+
+/* nine to twelve players: the same panels, packed tighter */
+#list.crowd { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px }
+#list.crowd li { gap:5px; padding:2px 7px; font-size:13px }
+#list.crowd .tag { display:none }
+#list.crowd .dot { width:12px; height:12px }
+#list.crowd .st { font-size:0; padding:0; width:9px; height:9px; border-radius:50%; flex:none; background:var(--dim) }
+#list.crowd .st.ok { background:var(--mint) }
+#list.crowd .st.off { background:var(--red) }
+@media (max-height:560px) { #list.crowd { gap:3px 4px } #list.crowd li { min-height:24px; padding-block:0 } }
+#score.crowd { gap:5px }
+#score.crowd .chip { font-size:13px; padding:3px 9px 3px 7px; gap:5px }
+#score.crowd .pips b { width:7px; height:7px }
+@media (min-width:1600px) { #score.crowd .chip { font-size:16px } }
+.scores.crowd .rows { --row:min((100vh - 280px)/var(--n),63vh/var(--n)) }
+.scores.crowd .rows li { height:calc(var(--row) - 4px); font-size:clamp(14px,calc(var(--row)*.5),36px) }
+.scores.crowd .rows :is(svg,img,canvas) { height:calc(var(--row) - 5px) }
+@media (max-width:900px) { .scores.crowd .rows { --row:min(4.4vh,40px) } }
+.podium.most { width:min(980px,96vw); gap:4px 8px }
+.podium.most > div { width:15.5% }
+.podium.most b { font-size:clamp(12px,1.1vw,16px) }
+@media (max-width:570px) { #list.crowd { grid-template-columns:1fr 1fr } .podium.most > div { width:31% } }

@@ -93,7 +93,7 @@ class Extras(unittest.TestCase):
         self.assertGreater(h.locator("#board .rows .told").count(), 0)
 
     def test_missions_can_be_done_and_the_points_add_up(self):
-        for n in (2, 5, 8):
+        for n in (2, 5, 8, 12):
             with self.subTest(players=n):
                 h = self.ready(n, missions=True, revenge=True)
                 r = h.evaluate("""() => { const x = __game, bad = []; let games = 0, ok = 0; x.startMatch();
@@ -173,7 +173,7 @@ class Extras(unittest.TestCase):
 
     def test_revenge_never_stalls_a_round(self):
         for game in ("rumble", "pepper"):
-            for n in (3, 8):
+            for n in (3, 8, 12):
                 with self.subTest(game=game, players=n):
                     h = self.ready(n, game, revenge=True)
                     r = h.evaluate("""() => { const x = __game; let thrown = 0, left = 0, long = 0;

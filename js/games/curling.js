@@ -5,7 +5,7 @@ import { art, stage, prop, turnFrame } from '../art3d.js';
 // Egg Curling. One at a time, each player slides their egg down the counter toward a plate.
 // Two swings: the first locks the aim, the second locks the power. Eggs knock each other about. Closest to the middle wins.
 const HW = 600, HH = 210, R = 34, OX = -HW + 90, PX = HW - 190, AIM = 0.2, DRAG = 260, V0 = 420, V1 = 440;
-const AIM_WAIT = 7, POW_WAIT = 5;
+const waits = G => G.order.length > 8 ? [5, 4] : [7, 5]; // seconds to aim and to pick the power. A long queue keeps moving
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
 const aimAt = t => AIM * Math.sin(t * 2.4);
@@ -13,7 +13,7 @@ const powAt = t => 0.5 - 0.5 * Math.cos(t * 3);
 const dist = p => Math.hypot(p.x - PX, p.y);
 const say = (G, x, y, text, color = '#fff6e6') => G.fx.push({ x, y, text, color, t: 0 });
 
-function bench(G) { G.order.slice(G.stage === 'bench' ? 0 : G.idx + 1).forEach((p, i) => { p.x = -HW + 75 + i * 148; p.y = -HH - 78; p.vx = p.vy = 0; }); }
+function bench(G) { G.order.slice(G.stage === 'bench' ? 0 : G.idx + 1).forEach((p, i) => { p.x = -HW + 75 + i * Math.min(148, (HW * 2 - 150) / Math.max(1, G.order.length - 1)); p.y = -HH - 78; p.vx = p.vy = 0; }); }
 function next(c) {
   const G = c.G;
   G.idx++;
@@ -68,10 +68,10 @@ export default {
     if (G.stage === 'bench') { if (G.t > 0.6) next(c); return; }
     if (G.stage === 'aim') {
       const p = G.cur, gone = !p.bot && !p.connected;
-      if (p.bot ? G.t > G.bot.at : G.t > (gone ? 1 : AIM_WAIT)) { G.aim = p.bot ? clamp(G.bot.aim, -AIM, AIM) : aimAt(G.t); lockAim(c); }
+      if (p.bot ? G.t > G.bot.at : G.t > (gone ? 1 : waits(G)[0])) { G.aim = p.bot ? clamp(G.bot.aim, -AIM, AIM) : aimAt(G.t); lockAim(c); }
     } else if (G.stage === 'power') {
       const p = G.cur, gone = !p.bot && !p.connected;
-      if (p.bot ? G.t > 0.9 : G.t > (gone ? 1 : POW_WAIT)) { G.power = p.bot ? G.bot.power : 0.45 + Math.random() * 0.3; launch(c); }
+      if (p.bot ? G.t > 0.9 : G.t > (gone ? 1 : waits(G)[1])) { G.power = p.bot ? G.bot.power : 0.45 + Math.random() * 0.3; launch(c); }
     } else if (G.stage === 'slide') {
       let moving = false;
       for (const p of G.live) { // sliding on a smooth counter: a steady drag until it stops
@@ -103,6 +103,7 @@ export default {
   over(c) { return c.G.done; },
   rank: (c, p) => c.G.live.includes(p) ? -dist(p) : -1e4,
   heat: c => Math.max(0, c.G.idx) / c.G.order.length * .8,
+  labelMax: (c, p) => p.y < -HH - 40 && c.G.order.length > 8 ? (HW * 2 - 150) / (c.G.order.length - 1) - 6 : 0,
   labelUnder(c, p) { return p.y < -HH - 40; }, // eggs waiting on the shelf: keep their names clear of the scoreboard
   nobody: 'Nobody stayed on the counter!',
   hud(c) {
@@ -110,7 +111,7 @@ export default {
     if (G.stage === 'score') return 'Egg Curling<small>Measuring…</small>';
     const upcoming = G.order.slice(G.idx + 1).filter(p => p.connected);
     const aiming = G.stage === 'aim', choosing = aiming || G.stage === 'power';
-    const turn = choosing ? (aiming ? 'Aim' : 'Power') + ' · ' + Math.max(0, Math.ceil((aiming ? AIM_WAIT : POW_WAIT) - G.t)) + 's' : 'Egg Curling';
+    const turn = choosing ? (aiming ? 'Aim' : 'Power') + ' · ' + Math.max(0, Math.ceil(waits(G)[aiming ? 0 : 1] - G.t)) + 's' : 'Egg Curling';
     const next = upcoming[0]?.name.replace(/[<&]/g, '');
     return `${G.cur?.bot && choosing ? 'Bot throwing' : turn}<small>${upcoming.length + Number(choosing)} to throw${next ? ' · Next ' + next : ''}</small>`;
   },
@@ -121,7 +122,7 @@ export default {
     if (G.cur === p && G.stage === 'aim') return { big: 'Swing to lock your AIM', hot: true, status: 'Your throw' };
     if (G.cur === p && G.stage === 'power') return { big: 'Swing again for POWER', hot: true, status: 'Your throw' };
     const mine = G.order.indexOf(p) - G.idx;
-    return { big: G.cur ? `${G.cur.name} is throwing` : 'Get ready…', status: mine > 0 ? (mine === 1 ? 'You\'re next' : `Your throw in ${mine}`) : G.live.includes(p) ? `${Math.round(dist(p) / 10)} from the middle` : '' };
+    return { big: G.cur ? `${G.cur.name} is throwing` : 'Get ready…', status: mine > 0 ? (mine === 1 ? 'You\'re next' : `In ${mine} throws`) : G.live.includes(p) ? `${Math.round(dist(p) / 10)} from the middle` : '' };
   },
   mood(c, p) { const G = c.G; return G.stage === 'score' && p === G.best ? 'win' : G.cur === p && G.stage !== 'slide' ? 'dash' : null; },
   draw(c, g, t) {
@@ -172,7 +173,7 @@ export default {
       g.lineWidth = 6; g.strokeStyle = '#17120f'; g.strokeText(f.text, f.x, f.y - f.t * 40); g.fillStyle = f.color; g.fillText(f.text, f.x, f.y - f.t * 40);
     }
     g.globalAlpha = 1;
-    if (G.stage === 'score') {
+    if (G.stage === 'score' && c.phase !== 'matchEnd') {
       const text = G.best ? `${G.best.name} is closest!` : 'Nobody stayed on!';
       g.font = '800 64px Titan, system-ui'; g.lineWidth = 12; g.strokeStyle = '#17120f'; g.strokeText(text, 0, -HH + 90); g.fillStyle = '#ffc21a'; g.fillText(text, 0, -HH + 90);
     }

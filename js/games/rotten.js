@@ -8,7 +8,7 @@ const HIDE = 6, TIME = 22, TELL = 0.7, INCUBATE = 1.3, NEWS = 2.2, REVEAL = 3.8,
 const fresh = c => c.eggs().filter(p => !p.rot);
 
 function spoil(c, p) {
-  p.rot = true; p.rotT = INCUBATE; p.rotAt = c.playT; p.tell = 0;
+  p.rot = true; p.rotT = c.G.slow; p.rotAt = c.playT; p.tell = 0;
   c.send(p, { t: 'fx', text: 'You got spoiled! Pass it on', hold: 2600 });
   // Every phone makes the same sound and buzz, so everyone looks down and nobody is given away. iPhones can't buzz at all.
   for (const q of c.eggs()) c.send(q, { t: 'buzz', p: [90, 50, 90], s: 'check' });
@@ -58,7 +58,8 @@ export default {
     for (const p of list) { p.rot = false; p.rotT = p.tell = 0; }
     const zero = list[Math.floor(Math.random() * list.length)];
     if (zero) zero.rot = true; // the lobby preview can run with nobody in the room
-    return { stage: 'hide', t: 0, time: TIME + Math.max(0, list.length - 4) * 2, zero, winners: null, done: null, pulse: 0, news: 0, n: 4 };
+    return { stage: 'hide', t: 0, crowd: list.length > 8, time: list.length > 8 ? 35 - list.length : TIME + Math.max(0, list.length - 4) * 2, slow: list.length > 8 ? list.length * .38 : INCUBATE, // the more eggs, the faster it spreads: slow it down in a crowd
+      zero, winners: null, done: null, pulse: 0, news: 0, n: 4 };
   },
   step(c, dt, eggs) {
     const G = c.G;
@@ -83,7 +84,7 @@ export default {
     const G = c.G;
     if (G.stage !== 'hunt' || p.rot === q.rot) return;
     const from = p.rot ? p : q, to = p.rot ? q : p;
-    if (from.rotT <= 0 && !to.tell) to.tell = TELL; // a freshly spoiled egg needs a moment before it can spread it
+    if (from.rotT <= 0 && !to.tell) { to.tell = TELL; if (G.crowd) from.rotT = G.slow; } // in a crowd one egg can't spoil three in a row, and a freshly spoiled egg needs a moment before it can spread it
   },
   speed(c, p) { return c.phase === 'play' && c.G.stage === 'hide' ? 0 : p.rot ? 0.9 : 1; }, // rotten eggs are a touch slower, too little to spot, enough to give the fresh a chance
   contain(c, eggs) { c.wallCircle(eggs, R0); },
@@ -100,7 +101,7 @@ export default {
   status(c, p) {
     const G = c.G, role = p.rot ? 'rotten' : 'fresh', word = p.rot ? 'You\'re rotten!' : 'You\'re fresh!';
     if (G.stage === 'reveal') return { role, word: G.winners.includes(p) ? 'You did it!' : p.rot ? 'Rotten!' : 'Fresh!', status: p.rot ? 'Rotten' : 'Fresh', big: G.winners.includes(G.zero) ? `${G.zero.name} spoiled everyone!` : `It started with ${G.zero.name}` };
-    if (p.rot) return { role, word, status: 'Rotten 🤢', big: G.stage === 'hide' ? 'Keep it secret. Bump everyone!' : 'Bump the fresh eggs!' };
+    if (p.rot) return { role, word, status: 'Rotten 🤢', big: G.stage === 'hide' ? 'Keep it secret. Bump everyone!' : G.crowd && p.rotT > 0 ? 'Recharging… act normal' : 'Bump the fresh eggs!' };
     return { role, word, status: 'Fresh', big: G.stage === 'hide' ? 'Someone here is rotten. Don\'t get bumped!' : 'Don\'t get bumped!' };
   },
   draw(c, g, t) {

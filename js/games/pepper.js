@@ -2,7 +2,7 @@ import { R0, ringPlace, drawPan, seek, nearest } from './pan.js';
 import { prop } from '../art3d.js';
 
 const fuseFor = n => n >= 4 ? 6 + Math.random() * 3 : 7 + Math.random() * 3;
-const pepperCount = n => n >= 4 ? 2 : 1;
+const pepperCount = n => n >= 9 ? 3 : n >= 4 ? 2 : 1;
 const holds = (G, p) => G.peppers.some(k => k.holder === p);
 
 function give(c) {
@@ -19,7 +19,7 @@ function give(c) {
 
 export default {
   id: 'pepper', name: 'Hot Pepper', controls: 'roll',
-  blurb: 'Watch for a burning pepper, or two with four or more eggs. Bump someone to pass it on. Holding it when it pops? You\'re out.',
+  blurb: 'Some eggs hold a burning pepper. Bump someone to pass it on. Holding it when it pops? You\'re out.',
   tip: 'Bump to pass the pepper',
   table: 'bg-deck', fry: true,
   view: { w: R0 + 90, h: R0 + 72 },

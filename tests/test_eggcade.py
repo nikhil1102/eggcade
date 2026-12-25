@@ -47,6 +47,7 @@ class Eggcade(unittest.TestCase):
         page.goto(BASE + ("host.html?local=1" if local else "host.html"))
         page.wait_for_function("!!window.__joinUrl")
         page.click("#open")
+        page.evaluate("Object.keys(__game.GAMES).forEach(id => __game.explained.add(id))")  # as if everybody knows the rules; the first-time card has its own tests
         page.evaluate("__game.setPicked('rumble')")  # the lobby opens on Party Mode; these tests are about single games
         return page
 
@@ -103,15 +104,15 @@ class Eggcade(unittest.TestCase):
         h.evaluate("""() => {
           const x=__game;
           x.setPicked('curling');
-          for(let i=0;i<8;i++) x.addBot();
+          for(let i=0;i<12;i++) x.addBot();
           x.startMatch(); x.run(7);
         }""")
         p = self.join(h)
         p.wait_for_selector("#me:text('Sam')")
         self.assertTrue(h.evaluate("__game.G.order.every(p => __game.players.has(p.pid))"))
-        h.evaluate("__game.run(65)")
+        h.evaluate("__game.run(110); if (__game.phase === 'matchEnd') __game.startMatch()")  # with twelve, one round is the whole match
         self.assertTrue(h.evaluate("[...__game.players.values()].some(p => p.name==='Sam' && !p.spectator)"))
-        self.assertEqual(h.evaluate("__game.players.size"), 8)
+        self.assertEqual(h.evaluate("__game.players.size"), 12)
 
     def test_joystick_does_not_prompt_for_motion(self):
         h = self.host()
@@ -144,7 +145,7 @@ class Eggcade(unittest.TestCase):
     def test_lobby_description_has_room(self):
         h = self.host()
         h.click('[data-g="rotten"]')
-        h.evaluate("for(let i=0;i<8;i++)document.querySelector('#bot').click()")
+        h.evaluate("for(let i=0;i<12;i++)document.querySelector('#bot').click()")
         self.assertTrue(h.evaluate("blurb.offsetHeight >= blurb.scrollHeight - 1"))
 
     def test_start_screen_owns_focus(self):
@@ -195,10 +196,10 @@ class Eggcade(unittest.TestCase):
         p.wait_for_selector("#addBotBtn")
         self.assertEqual(h.evaluate("__game.players.size"), 1)
 
-    def test_all_eight_seats_fit_at_720p(self):
+    def test_all_twelve_seats_fit_at_720p(self):
         h = self.host()
         h.click('[data-g="rotten"]')
-        h.evaluate("for(let i=0;i<8;i++)document.querySelector('#bot').click()")
+        h.evaluate("for(let i=0;i<12;i++)document.querySelector('#bot').click()")
         self.assertTrue(h.evaluate("""document.querySelector('#list').getBoundingClientRect().bottom
            <= document.querySelector('.row').getBoundingClientRect().top"""))
 
@@ -239,14 +240,17 @@ class Eggcade(unittest.TestCase):
         p.wait_for_selector("#me:text('Sam')")
         self.assertNotIn(p.inner_text("#status"), ["Fresh", "Rotten 🤢"])
 
-    def test_lobby_panel_fits_tv_screens_with_eight_players(self):
+    def test_lobby_panel_fits_tv_screens_with_eight_and_twelve_players(self):
+        for people in (8, 12): self.lobby_fits(people)
+
+    def lobby_fits(self, people):
         h = self.host()
-        h.evaluate("for (let i = 0; i < 8; i++) document.querySelector('#bot').click(); if (document.querySelector('#invite').hidden) document.querySelector('#qr').click()")
+        h.evaluate("n => { for (let i = 0; i < n; i++) document.querySelector('#bot').click(); if (document.querySelector('#invite').hidden) document.querySelector('#qr').click() }", people)
         for w, hh in ((960, 540), (960, 500), (1024, 600), (1280, 720), (1600, 900), (1920, 1080), (2560, 1440), (3840, 2160)):
             h.set_viewport_size({"width": w, "height": hh})
             for game in ("party", "rotten"):
                 h.evaluate("id => __game.setPicked(id)", game)
-                with self.subTest(size=(w, hh), game=game):
+                with self.subTest(people=people, size=(w, hh), game=game):
                     top, list_end, edge, invite = h.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect();
                       return [r('.row').top, r('#list').bottom, r('#lobby').left, r('#invite').right]; }""")
                     self.assertLessEqual(list_end, top + 1)
@@ -333,14 +337,14 @@ class Eggcade(unittest.TestCase):
         h.wait_for_function("[...__game.players.values()][0].in.x === 0")
         self.assertEqual(origin, p.locator("#knob").bounding_box())
 
-    def test_ninth_player_can_exit_after_rejection(self):
+    def test_thirteenth_player_can_exit_after_rejection(self):
         h = self.host()
-        h.evaluate("for(let i=0;i<8;i++)__game.addBot().bot=false")
+        h.evaluate("for(let i=0;i<12;i++)__game.addBot().bot=false")
         p = self.join(h)
         p.wait_for_selector("#joinErr")
         self.assertIn("full", p.inner_text("#joinErr"))
         p.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))")
-        self.assertEqual(h.evaluate("__game.players.size"), 8)
+        self.assertEqual(h.evaluate("__game.players.size"), 12)
 
     def test_rematch_without_opponent_returns_to_lobby(self):
         h = self.host()
@@ -505,16 +509,19 @@ class Eggcade(unittest.TestCase):
         h.keyboard.press('Escape')
         self.assertFalse(h.is_visible('#invite'))
 
-    def test_eight_tied_winners_and_native_share(self):
+    def test_eight_and_twelve_tied_winners_and_native_share(self):
+        for people in (8, 12): self.tied(people)
+
+    def tied(self, people):
         h = self.host()
-        h.evaluate("""() => {
+        h.evaluate("""n => {
           const x=__game;
           window.shared=[];
           Object.defineProperties(navigator, {
             canShare: { value:({files})=>files.length===1 },
             share: { value:async ({files})=>window.shared.push(files[0].name) }
           });
-          for (let i=0; i<8; i++) x.addBot();
+          for (let i=0; i<n; i++) x.addBot();
           x.setPicked('crumbs'); x.startMatch(); x.run(6);
           x.G.time=0; x.G.crumbs=[]; x.G.spawn=10;
           let i=0;
@@ -522,8 +529,8 @@ class Eggcade(unittest.TestCase):
             p.name='W'.repeat(13) + i++; p.crumbs=5; p.score=1;
           }
           x.run(.1);
-        }""")
-        self.assertEqual(h.locator(".podium [data-place='1']").count(), 8)
+        }""", people)
+        self.assertEqual(h.locator(".podium [data-place='1']").count(), people)
         h.wait_for_function("document.querySelector('#saveResult').innerText.includes('Share')")
         self.assertEqual(h.evaluate("window.shared"), [])
         self.assertTrue(h.evaluate("""() => {
@@ -992,11 +999,11 @@ class Eggcade(unittest.TestCase):
         self.assertEqual(phone.evaluate("__live"), 0)
         self.assertTrue(phone.is_hidden("#scan"))
 
-    def test_every_game_finishes_rounds_with_two_four_and_eight_players(self):
+    def test_every_game_finishes_rounds_with_two_to_twelve_players(self):
         h = self.host()
         r = h.evaluate("""() => {
           const x = __game, out = [];
-          for (const id of Object.keys(x.GAMES)) for (const n of [2, 4, 8]) {
+          for (const id of Object.keys(x.GAMES)) for (const n of [2, 4, 8, 12]) {
             x.toLobby(); for (const p of [...x.players.values()]) x.players.delete(p.pid);
             x.setPicked(id); for (let i = 0; i < n; i++) x.addBot();
             x.startMatch();
@@ -1007,6 +1014,24 @@ class Eggcade(unittest.TestCase):
           }
           return out.filter(r => r[2] !== 'matchEnd' || !r[3] || !r[4] || !r[5]);
         }""")
+        self.assertEqual(r, [])
+
+    def test_twelve_players_start_apart_in_their_own_colours(self):
+        h = self.host()
+        r = h.evaluate("""async () => {
+          const x = __game, bad = [], { COLORS, MAX_PLAYERS } = await import('./js/shared.js'), shells = (await import('./js/art-list.js')).default.shells.colors;
+          if (MAX_PLAYERS !== 12 || new Set(COLORS.map(c => c.c)).size < 12) bad.push('colours');
+          for (const c of COLORS) if (!shells.includes(c.c)) bad.push('no shell for ' + c.name);
+          for (const n of [10, 11, 12]) for (const id of ['rumble', 'tennis', 'rotten', 'chef', 'curling', 'butter', 'pepper', 'crumbs']) {
+            x.toLobby(); for (const p of [...x.players.values()]) x.players.delete(p.pid);
+            x.setPicked(id); for (let i = 0; i < n; i++) x.addBot(); x.startMatch(); x.run(.1);
+            const l = [...x.players.values()], r = (x.game.eggR || 40) * 2;
+            for (const [i, p] of l.entries()) for (const q of l.slice(i + 1)) if (Math.hypot(p.x - q.x, p.y - q.y) < r - 1) bad.push([id, n, 'overlap']);
+            const look = l.map(p => p.tint || COLORS[p.ci].c); if (new Set(look).size < l.length) bad.push([id, n, 'same colour']);
+            for (const c of look) if (!shells.includes(c)) bad.push([id, c, 'no shell']);
+            if (id === 'curling' && l.some(p => Math.abs(p.x) > 600)) bad.push([id, n, 'off the shelf']);
+          }
+          return bad; }""")
         self.assertEqual(r, [])
 
     def test_malformed_phone_messages_change_nothing(self):
@@ -1068,3 +1093,31 @@ class Eggcade(unittest.TestCase):
           return [before, after >= 1, x.phase, x.fried];
         }""")
         self.assertEqual(result, [0, True, "countdown", 0])
+
+    def test_first_rules_card_can_be_read_and_the_first_phone_can_move_on(self):
+        h = self.host(); boss = self.join(h, "Boss"); other = self.join(h, "Other"); h.wait_for_function("__game.players.size === 2")
+        h.evaluate("() => { __game.explained.clear(); __game.setPicked('rotten'); __game.startMatch(); __game.run(5); }")
+        self.assertIn("secretly rotten", h.inner_text("#banner"))
+        boss.wait_for_function("skipBtn.offsetParent && skipBtn.textContent === 'Start now'"); self.assertFalse(other.is_visible("#skipBtn"))
+        boss.click("#skipBtn"); h.wait_for_function("__game.phase === 'play'"); boss.wait_for_function("!skipBtn.offsetParent")
+        waits = h.evaluate("""() => { const wait = () => { __game.toLobby(); __game.setPicked('chef'); __game.startMatch(); let t = 0; while (banner.classList.contains('intro') || !t) { __game.run(.1); t += .1; } return t; };
+          __game.explained.delete('chef'); const first = wait(); __game.setPicked('rumble'); __game.toLobby(); __game.startMatch(); return [first, wait()]; }""")
+        self.assertGreater(waits[0], 6); self.assertLess(waits[1], 3.2)
+
+    def test_a_big_group_of_winners_is_a_number_not_a_wall_of_names(self):
+        h = self.host()
+        text = h.evaluate("""() => { const x = __game; for (let i = 0; i < 12; i++) x.addBot(); x.setPicked('crumbs'); x.startMatch(); x.run(6); x.G.time = 0; x.G.crumbs = []; x.G.spawn = 10;
+          for (const p of x.players.values()) { p.crumbs = 5; p.score = 0; } x.run(.1); return [x.phase, banner.innerText]; }""")
+        self.assertEqual(text[0], "roundEnd"); self.assertIn("12 players", text[1]); self.assertIn("take round 1", text[1])
+
+    def test_one_round_match_puts_the_finishing_order_on_the_podium(self):
+        h = self.host()
+        places = h.evaluate("""() => { const x = __game; for (let i = 0; i < 12; i++) x.addBot(); x.setPicked('curling'); x.startMatch(); for (let i = 0; i < 9000 && x.phase !== 'matchEnd'; i++) x.run(.1);
+          return [x.phase, [...document.querySelectorAll('.podium [data-place]')].map(e => +e.dataset.place).sort()]; }""")
+        self.assertEqual(places, ["matchEnd", [1, 2, 3]])
+
+    def test_rematch_with_more_people_gets_a_shorter_match(self):
+        h = self.host()
+        r = h.evaluate("""() => { const x = __game; for (let i = 0; i < 4; i++) x.addBot(); x.setPicked('curling'); x.startMatch(); const goal = () => score.querySelector('.pips').children.length, small = goal();
+          for (let i = 0; i < 9000 && x.phase !== 'matchEnd'; i++) x.run(.1); for (let i = 0; i < 8; i++) x.addBot(); x.startMatch(); return [small, x.phase, goal()]; }""")
+        self.assertEqual(r, [3, "countdown", 1])

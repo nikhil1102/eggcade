@@ -5,7 +5,7 @@ import { cover, portrait } from './illustrations.js';
 import { sprite } from './icons.js';
 
 export const LENGTHS = [3, 5, 8];
-const POINTS = [10, 7, 5, 3, 2, 1, 1, 1], TEAM_LOSS = 4, NOBODY = 3;
+const POINTS = [10, 7, 5, 3, 2], CROWD = [10, 8, 7, 6, 5, 4, 3, 3, 2, 2], TEAM_LOSS = 4, NOBODY = 3;
 const FINALES = ['rumble', 'crumbs', 'pepper']; // everyone for themselves, so the last game can turn the whole night
 export const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 
@@ -31,7 +31,7 @@ export function award(game, api, entrants, winners, times = 1) {
   for (const p of entrants) {
     const place = flat ? null : won(p) ? 1 : game.teams ? 2 :
       1 + entrants.filter(q => won(q) || (q !== p && rank(q) > rank(p))).length;
-    out.set(p.pid, { place, gain: times * (flat ? NOBODY : game.teams && place > 1 ? TEAM_LOSS : POINTS[place - 1]) });
+    out.set(p.pid, { place, gain: times * (flat ? NOBODY : game.teams && place > 1 ? TEAM_LOSS : (entrants.length > 8 ? CROWD : POINTS)[place - 1] ?? 1) });
   }
   return out;
 }
@@ -57,7 +57,7 @@ export function showBoard(el, { rows, run, done }) {
   const last = done >= run.length, final = done === run.length - 1, next = GAMES[run[done]];
   const byOld = [...rows].sort((a, b) => b.before - a.before), byNew = [...rows].sort((a, b) => b.before + b.gain - a.before - a.gain);
   const top = Math.max(1, ...rows.map(r => r.before + r.gain));
-  el.className = `scores${last ? ' last' : ''}`; el.hidden = false;
+  el.className = `scores${last ? ' last' : ''}${rows.length > 8 ? ' crowd' : ''}`; el.hidden = false;
   el.innerHTML = `<h1>${last ? 'Final scores' : 'Scoreboard'}</h1>
     <ol class="track" aria-label="Game ${done} of ${run.length} finished">${run.map((id, i) => `<li class="${i < done ? 'done' : i === done ? 'now' : ''}">${sprite(id)}</li>`).join('')}</ol>
     <div class="split"><ul class="rows" style="--n:${rows.length}"></ul>

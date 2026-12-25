@@ -1,3 +1,4 @@
+import { shuffled } from '../shared.js';
 import { rr, clock } from './pan.js';
 import { art, stage, prop, turnFrame } from '../art3d.js';
 import { musicOn } from '../music.js';
@@ -7,7 +8,11 @@ import { musicOn } from '../music.js';
 const HW = 600, HH = 270, START = -HW + 70, FINISH = HW - 110, TIME = 60, SLOW = 0.38, STILL = 50, GRACE = 0.4, WARN = 0.75;
 const say = (G, x, y, text, color = '#fff6e6') => G.fx.push({ x, y, text, color, t: 0 });
 
-function line(list) { list.forEach((p, i) => { p.x = START; p.y = (i - (list.length - 1) / 2) * Math.min(150, (HH * 2 - 90) / list.length); p.vx = p.vy = 0; }); }
+// Up to six eggs line up side by side. More than that stand in two rows, zigzag, so nobody starts on top of anybody.
+function line(list) {
+  const two = list.length > 6, gap = two ? (HH * 2 - 84) / (list.length - 1) : Math.min(150, (HH * 2 - 90) / list.length);
+  (two ? shuffled(list) : list).forEach((p, i) => { p.x = START + (two && i % 2 ? 72 : 0); p.y = (i - (list.length - 1) / 2) * gap; p.vx = p.vy = 0; });
+}
 function turn(c, mode) {
   const G = c.G; G.mode = mode; G.t = 0; if (mode === 'warn') G.sung = G.len;
   if (mode === 'go') { G.len = 1.2 + Math.random() * 1.8; G.turns++; if (!musicOn()) c.sfx.beep(true); } // his song starts again: that is the signal
@@ -65,7 +70,7 @@ export default {
     if (G.mode === 'look' && G.t > GRACE) for (const p of eggs) {
       if (Math.hypot(p.vx, p.vy) <= STILL || p.x <= START + 20) continue;
       for (let i = 0; i < 14; i++) c.puff(p.x, p.y, i % 2 ? '#ff5a4e' : '#fff6e6', 300);
-      say(G, p.x, p.y - 60, `${p.name} moved!`, '#ff5a4e');
+      say(G, p.x, p.y - 60, eggs.length > 8 ? 'Moved!' : `${p.name} moved!`, '#ff5a4e');
       p.x = START; p.vx = p.vy = 0; c.sfx.fall(); c.shake(8);
       c.did('caught', p);
       c.send(p, { t: 'fx', text: 'Caught! Back to the start', buzz: [120, 60, 120], s: 'caught' });

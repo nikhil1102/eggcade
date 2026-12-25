@@ -155,7 +155,7 @@ export default {
   "h": 96
  },
  "shells": {
-  "n": 15,
+  "n": 23,
   "x": -1.04,
   "y": -1.2,
   "w": 2.08,
@@ -169,12 +169,20 @@ export default {
    "#ff74c4",
    "#22d1c4",
    "#ff8a2a",
+   "#f7f1e3",
+   "#9c5a35",
+   "#a8dcff",
+   "#b0144f",
    "#ff9f1c",
    "#ff6fb5",
    "#c9362b",
+   "#ffd23f",
+   "#ffb59e",
    "#33e1ff",
    "#8b7bff",
    "#2fc6a8",
+   "#2350c8",
+   "#b3d4ff",
    "#9bd12e"
   ]
  }

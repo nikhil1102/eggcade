@@ -78,5 +78,5 @@ function drawPan3d(g, t, panR, hot) {
 }
 
 // Team games: red side wears warm colours, blue side wears cool ones, so nobody has to read a label to know who is with whom.
-export const TEAM_TINTS = [['#ff5a4e', '#ff9f1c', '#ff6fb5', '#c9362b'], ['#3b8cff', '#33e1ff', '#8b7bff', '#2fc6a8']];
-export function dress(list) { const n = [0, 0]; for (const p of list) if (p.team === 0 || p.team === 1) p.tint = TEAM_TINTS[p.team][n[p.team]++ % 4]; }
+export const TEAM_TINTS = [['#ff5a4e', '#ff9f1c', '#ff6fb5', '#c9362b', '#ffd23f', '#ffb59e'], ['#3b8cff', '#33e1ff', '#8b7bff', '#2fc6a8', '#2350c8', '#b3d4ff']];
+export function dress(list) { const n = [0, 0]; for (const p of list) if (p.team === 0 || p.team === 1) p.tint = TEAM_TINTS[p.team][n[p.team]++ % 6]; }

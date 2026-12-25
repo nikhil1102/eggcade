@@ -1,6 +1,6 @@
 import * as health from './connection-health.js';
 import { LOCAL, joinHost, cleanCode, uid, keepAwake } from './net.js';
-import { drawEgg } from './shared.js';
+import { bright, drawEgg } from './shared.js';
 import { load } from './art3d.js';
 import { setupRevenge } from './revenge-pad.js';
 import { paintSprites, paintIcons } from './icons.js';
@@ -207,8 +207,8 @@ function onMsg(m) {
       break;
     case 'you':
       me = m; ui.me.textContent = m.name;
-      document.documentElement.style.setProperty('--c', m.color);
-      $('meta[name=theme-color]').content = m.color;
+      document.documentElement.style.setProperty('--c', bright(m.color));
+      $('meta[name=theme-color]').content = bright(m.color);
       break;
     case 'st':
       if (st.phase !== m.phase) {
@@ -220,8 +220,8 @@ function onMsg(m) {
       st = m;
       if (m.color && me && m.color !== me.color) {
         me.color = m.color;
-        document.documentElement.style.setProperty('--c', m.color);
-        $('meta[name=theme-color]').content = m.color;
+        document.documentElement.style.setProperty('--c', bright(m.color));
+        $('meta[name=theme-color]').content = bright(m.color);
       }
       render();
       break;
@@ -231,7 +231,7 @@ function onMsg(m) {
     case 'buzz': cue(m.s); buzz(m.p); ui.pad.classList.remove('flash'); void ui.pad.offsetWidth; ui.pad.classList.add('flash'); break;
     case 'map': revenge.map(m); break;
     case 'landed': revenge.landed(m); buzz(m.n && m.k === 'tomato' ? [30, 30, 60] : 20); break;
-    case 'full': failJoin('This game is full (8 eggs). Wait for the next one!', 'full'); break;
+    case 'full': failJoin('This game is full (12 eggs). Wait for the next one!', 'full'); break;
   }
 }
 // iPhones can't vibrate from a web page, so hits and turns are also heard. The screen names the sound;
@@ -258,7 +258,7 @@ function render() {
   revenge.show(out && s.revenge);
   ui.pad.classList.toggle('revenge', out);
   $('#peekBar').hidden = !(s.mission && live && s.alive && !s.spectator); if ($('#peekBar').hidden) hideMission();
-  $('#skipBar').hidden = !(s.boss && (s.phase === 'tour' || (s.phase === 'board' && s.party?.next)));
+  $('#skipBar').hidden = !(s.boss && (s.phase === 'tour' || s.rules || (s.phase === 'board' && s.party?.next))); $('#skipBtn').textContent = s.rules ? 'Start now' : 'Next game';
   ui.emotes.hidden = !(s.phase === 'roundEnd' || s.phase === 'secrets' || s.phase === 'board' || s.phase === 'matchEnd' || (live && (!s.alive || s.spectator)));
   ui.ready.classList.toggle('on', !!s.ready);
   ui.ready.textContent = s.ready ? 'Ready ✓' : "I'm ready";

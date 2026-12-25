@@ -123,7 +123,8 @@ input, select, #meter, #meter i, .finder, #diag { border-radius:14px }
   background-image:radial-gradient(ellipse at 50% 30%,#ffffff45,transparent 62%), radial-gradient(#17102e12 1px,transparent 1.5px);
   background-size:auto,13px 13px;
 }
-#status { flex:0 1 auto; font-weight:900; padding:6px 14px; overflow:hidden; text-overflow:ellipsis }
+#pad header #me { flex:0 0 auto; max-width:34% }
+#status { flex:0 1 auto; min-width:0; font-weight:900; padding:6px 14px; overflow:hidden; text-overflow:ellipsis }
 #pad header b { flex:1 1 44px }
 #big { background:none; line-height:1.15; text-wrap:balance; overflow-wrap:anywhere }
 #dial { border-radius:50%; background:#ffffff2b; box-shadow:0 5px 0 #17102e25 }
@@ -216,3 +217,4 @@ input, select, #meter, #meter i, .finder, #diag { border-radius:14px }
   #mission canvas { grid-row:1 / 4; width:18vh } #mission strong { font-size:22px } #mission em { font-size:16px; padding:6px 12px }
 }
 #stage:has(#mission:not([hidden])) :is(#dial,#big,#word,#stick,#zones) { visibility:hidden }
+#emotes button { font-size:28px; line-height:1; padding-block:8px }

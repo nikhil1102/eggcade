@@ -39,7 +39,7 @@ class Party(unittest.TestCase):
         bad = h.evaluate("""async () => {
           const { planParty } = await import('./js/party.js'), { GAMES } = await import('./js/games/index.js');
           const bad = [];
-          for (const people of [2, 3, 8]) for (const n of [3, 5, 8]) for (let i = 0; i < 60; i++) {
+          for (const people of [2, 3, 8, 12]) for (const n of [3, 5, 8]) for (let i = 0; i < 60; i++) {
             const run = planParty(n, people), want = Math.min(n, people > 2 ? 8 : 7);
             const back = run.some((id, k) => k && GAMES[id].teams && GAMES[run[k-1]].teams);
             if (run.length !== want || new Set(run).size !== want || back || !['rumble','crumbs','pepper'].includes(run.at(-1)) || (people < 3 && run.includes('rotten'))) bad.push([people, n, run]);
@@ -64,8 +64,14 @@ class Party(unittest.TestCase):
             [[1, 10], [2, 4], [1, 10], [2, 4]], [[None, 3]] * 4,
             [[2, 7], [3, 5], [3, 5], [1, 10]]])
 
+    def test_points_reach_further_down_a_crowd(self):
+        h = self.party_host(2)
+        r = h.evaluate("""async () => { const { award } = await import('./js/party.js'), P = n => Array.from({ length: n }, (_, i) => ({ pid: i, n: -i }));
+          return [8, 12].map(n => { const l = P(n); return [...award({ rank: (_, p) => p.n }, null, l, [l[0]]).values()].map(a => a.gain); }); }""")
+        self.assertEqual(r, [[10, 7, 5, 3, 2, 1, 1, 1], [10, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 1]])
+
     def test_whole_party_scores_add_up(self):
-        for n in (2, 8):
+        for n in (2, 8, 12):
             with self.subTest(players=n):
                 h = self.party_host(n)
                 r = h.evaluate("""() => {
@@ -86,6 +92,13 @@ class Party(unittest.TestCase):
                 self.assertTrue(h.is_hidden("#board"))
                 h.click("#again")
                 self.assertEqual(h.evaluate("__game.phase"), "tour")
+
+    def test_scoreboard_fits_twelve(self):
+        h = self.party_host(12)
+        h.evaluate("__game.startMatch(); until('board'); __game.run(4)"); self.assertEqual(h.locator("#board .rows li").count(), 12)
+        for w, hh in ((960, 540), (1280, 720), (1920, 1080)):
+            h.set_viewport_size({"width": w, "height": hh}); h.wait_for_timeout(900)
+            self.assertTrue(h.evaluate("(() => { const b = document.querySelector('#board'), l = [...b.querySelectorAll('.rows li')]; return b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1 && l.every(e => e.getBoundingClientRect().height >= 17); })()"), (w, hh))
 
     def test_scoreboard_fits_escapes_names_and_can_be_skipped(self):
         h = self.party_host(8)

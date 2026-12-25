@@ -14,8 +14,8 @@ export default {
   view: { w: R0 + 110, h: R0 + 78 },
   setup(c, list) {
     ringPlace(list); list.forEach(p => { p.crumbs = 0; });
-    const G = { crumbs: [], spawn: 0, gold: 7, time: TIME };
-    for (let i = 0; i < 14; i++) drop(G, ...scatter(G), 1);
+    const G = { crumbs: [], spawn: 0, every: 0.28 * Math.min(1, 8 / list.length), gold: 7, time: TIME };
+    for (let i = 0; i < Math.max(14, list.length * 2); i++) drop(G, ...scatter(G), 1);
     return G;
   },
   step(c, dt, eggs) {
@@ -23,7 +23,7 @@ export default {
     G.time -= dt;
     if (G.time < 5 && Math.ceil(was) !== Math.ceil(G.time) && G.time > 0) c.sfx.beep(false);
     G.spawn -= dt; G.gold -= dt;
-    if (G.spawn <= 0 && G.crumbs.length < MAX_CRUMBS) { G.spawn = 0.28; drop(G, ...scatter(G), 1); }
+    if (G.spawn <= 0 && G.crumbs.length < MAX_CRUMBS) { G.spawn = G.every; drop(G, ...scatter(G), 1); }
     if (G.gold <= 0) { G.gold = 9; drop(G, ...scatter(G), 5); }
     for (let i = G.crumbs.length - 1; i >= 0; i--) {
       const k = G.crumbs[i];

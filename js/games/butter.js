@@ -26,7 +26,7 @@ function goal(c, team) {
 export default {
   id: 'butter', name: 'Butter Ball', controls: 'roll',
   teams: TEAMS.map(t => t.name), // the host pauses while either side has nobody who can play
-  blurb: 'Two teams. Knock the slippery butter into the other team\'s goal. First to 2 goals wins. If overtime ends level, push the butter into their half to win.',
+  blurb: 'Two teams. Push the butter into the other team\'s goal. First to 2 goals wins.',
   tip: 'Push the butter into their goal',
   table: 'bg-table',
   view: { w: HW + 120, h: HH + 80 },
@@ -87,11 +87,12 @@ export default {
   contain(c, eggs) { c.wallRect(eggs, HW, HH); },
   over(c) { return c.G.done == null ? null : c.eggs().filter(p => p.team === c.G.done); },
   heat: c => c.G.time < 10 ? 1 : (TIME - c.G.time) / 80,
-  winLabel(c) { const G = c.G; return G.done === -1 ? null : G.tie ? `${TEAMS[G.done].name} (butter in ${TEAMS[1 - G.done].name.split(' ')[0]}'s half)` : TEAMS[G.done]?.name; },
+  winLabel(c) { const G = c.G; return G.done === -1 ? null : TEAMS[G.done]?.name; },
+  winWhy: c => c.G.tie && c.G.done >= 0 ? ` · butter in ${TEAMS[1 - c.G.done].name.split(' ')[0]}'s half` : '',
   nobody: 'It\'s a draw!',
   hud(c) {
     const G = c.G;
-    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : `Next goal or territory · ${Math.max(0, Math.ceil(20 + G.time))}`}</small>`;
+    return `<b style="color:${TEAMS[0].c}">${G.score[0]}</b> – <b style="color:${TEAMS[1].c}">${G.score[1]}</b><small>${G.time > 0 ? clock(G.time) : `Overtime! Score, or push it into their half · ${Math.max(0, Math.ceil(20 + G.time))}`}</small>`;
   },
   labelColor(c, p) { return TEAMS[p.team]?.c; },
   status(c, p) { const G = c.G; return { status: `${TEAMS[p.team]?.name || ''} · ${G.score[0]}–${G.score[1]}`, big: 'Tap to dash' }; },

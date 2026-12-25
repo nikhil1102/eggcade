@@ -5,10 +5,10 @@ import { prop } from './art3d.js';
 
 // Keep a snapshot so late arrivals and departures don't rewrite the podium.
 export function standings(players, game, round, points = false) {
-  const entrants = players.filter(p => !p.spectator || p.score).sort((a,b) => b.score - a.score);
+  const entrants = players.filter(p => !p.spectator || p.score).sort((a,b) => b.score - a.score || (a.order || 0) - (b.order || 0));
   const places = entrants.map(p => ({
     pid:p.pid, name:p.name, color:p.color, score:p.score, // the host strips pid before anything leaves it
-    place:entrants.findIndex(q => q.score === p.score) + 1
+    place:entrants.findIndex(q => q.score === p.score && (q.order || 0) === (p.order || 0)) + 1
   }));
   return { game, round, places, points };
 }
@@ -23,7 +23,7 @@ export function showPodium(panel, result, solo, replay, lobby) {
   if (winners.length === 1 && onStage.length === 3) [onStage[0],onStage[1]] = [onStage[1],onStage[0]];
   panel.innerHTML = `<p>${result.game} · ${played(result)}</p>
     <h1>${winners.length > 1 ? 'Champions!' : solo && winners[0].name === 'You' ? 'You win!' : result.points ? 'Party champion!' : 'Match champion!'}</h1>
-    <div class="podium ${onStage.length > 3 ? 'many' : ''}"></div>
+    <div class="podium ${onStage.length > 8 ? 'many most' : onStage.length > 3 ? 'many' : ''}"></div>
     <div class="btns">
       <button id="again">${icon('play')}${solo ? 'Play again' : result.points ? 'New party' : 'Rematch'}</button>
       ${solo ? '<a class="btn ghost" href="./#lineup">More games</a>' : '<button id="tolobby" class="ghost">Change game</button>'}
@@ -72,7 +72,7 @@ function resultCanvas(result) {
   }
   text('Eggcade',540,106,62,cream);
   text(winners.length > 1 ? 'Champions!' : result.points ? 'Party champion!' : 'Match champion!',540,238,96,gold);
-  const cols = Math.min(4,winners.length), rows = Math.ceil(winners.length / cols);
+  const cols = Math.min(winners.length > 8 ? 6 : 4,winners.length), rows = Math.ceil(winners.length / cols);
   const width = Math.min(820/cols,740), radius = Math.min(width*.34, rows===1?132:80);
   winners.forEach((p,i) => {
     const row = Math.floor(i/cols), count = Math.min(cols, winners.length-row*cols);

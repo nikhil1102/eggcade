@@ -2,7 +2,7 @@
 
 > The collection is now called Eggcade. This describes its first game, Pan Rumble, and the shared connection and controller behaviour. The four games added later are specified in `docs/superpowers/specs/2026-12-12-party-pack-design.md`.
 
-A party game for 2–8 friends in one room. A TV or laptop shows the arena; every phone becomes a tilt controller. No app install, no accounts.
+A party game for 2–12 friends in one room. A TV or laptop shows the arena; every phone becomes a tilt controller. No app install, no accounts.
 
 ## The game
 - Each player is an egg on a hot frying pan, seen from above.

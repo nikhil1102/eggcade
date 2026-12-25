@@ -3,8 +3,21 @@ export const COLORS = [
   { name: 'Basil', c: '#2fc66a' }, { name: 'Honey', c: '#ffc21a' },
   { name: 'Grape', c: '#a96bff' }, { name: 'Bubblegum', c: '#ff74c4' },
   { name: 'Mint', c: '#22d1c4' }, { name: 'Mango', c: '#ff8a2a' },
+  { name: 'Coconut', c: '#f7f1e3' }, { name: 'Cocoa', c: '#9c5a35' },
+  { name: 'Slushie', c: '#a8dcff' }, { name: 'Cherry', c: '#b0144f' },
 ];
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 12;
+
+// The same colour, but light enough to read: names on a dark tag, dark words on a phone.
+const lit = new Map();
+export function bright(c) {
+  if (!lit.has(c)) {
+    let v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); const light = () => v[0] * .3 + v[1] * .59 + v[2] * .11;
+    while (light() < 125) v = v.map(k => k + (255 - k) * .12);
+    lit.set(c, `rgb(${v.map(Math.round)})`);
+  }
+  return lit.get(c);
+}
 
 // Fisher–Yates on a copy so seating order stays stable.
 export function shuffled(items) {
