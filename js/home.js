@@ -34,6 +34,11 @@ function details(game) {
 $('#help').onclick = () => details();
 $('#close').onclick = () => dialog.close();
 dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+// Who Would? has its own theatre, so its card opens that directly.
+const who = document.createElement('a');
+who.href = 'who.html';
+who.innerHTML = `${cover('who')}<span>Who Would?${icon('right')}</span>`;
+rail.append(who);
 for (const id of ORDER) {
   const item = document.createElement('button');
   item.innerHTML = `${cover(id)}<span>${GAMES[id].name}${icon('right')}</span>`;

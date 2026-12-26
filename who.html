@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Would? The pointing game for your TV and phones</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="css/who.css">
+</head>
+<body class="tv" data-phase="lobby">
+<canvas id="view" aria-label="A small theatre full of peg dolls"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<section id="board">
+  <div id="lobby">
+    <div><h1>Who Would?</h1><p id="hint">Scan to join. You need at least 3 people.</p><button id="go" disabled>Start the show</button></div>
+    <div class="join"><canvas id="qr" width="10" height="10" aria-label="QR code to join"></canvas><p id="code"></p></div>
+  </div>
+  <div id="card" hidden aria-live="polite"><small></small><h2></h2><p></p><ul></ul></div>
+  <div id="clock" hidden></div>
+</section>
+<div id="held" hidden>Paused</div>
+<nav><button id="next" hidden></button><button id="loud">Turn on sound</button><button id="sound" class="round" aria-label="Sound"></button><button id="full" class="round" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></nav>
+<div id="sorry" hidden><h2>This screen can't show 3D</h2><p>Who Would? needs a browser with WebGL 2. Chrome on a laptop works well.</p></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/who/door.js"></script>
+</body>
+</html>

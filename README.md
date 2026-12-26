@@ -31,6 +31,7 @@ Open one link on the big screen, scan the code, and up to 12 phones become motio
 | Egg Curling | Take turns sliding your egg toward the plate and knocking the others off it. Closest to the middle wins. | Swing to aim, swing again for power |
 | Butter Ball | Two teams knock the butter into the other goal. First to two goals wins. If overtime ends level, the team that pushed the butter into the other half wins. A dead center finish is a draw. | Tilt to roll, tap to dash |
 | Hot Pepper | Bump someone to pass a burning pepper. Four or more eggs start with two peppers. Holding one when it pops puts you out. | Tilt to roll, tap to dash |
+| Who Would? | The TV asks something like “Who would bargain for 20 minutes to save 10 rupees?” Everyone secretly points at a friend, then the fingers come out. Whoever collects the most by the end gets a punishment. 3 to 16 people, opens from its own card on the home page. | Tap a name, then throw tomatoes |
 | Crumb Grab | Grab the most crumbs in 45 seconds. Bump the others to make them spill. | Tilt to roll, tap to dash |
 
 Pick **Party Mode**, the default, for a night with one champion. It plays 3, 5 or 8 different games, every place scores points and the last game counts double.
