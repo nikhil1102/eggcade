@@ -3,6 +3,7 @@ import { cleanCode, uid, keepAwake } from '../net.js';
 import { keepLinked } from '../link.js';
 import { cleanName } from './rules.js';
 import { wake, sfx } from './sound.js';
+import { crop, pack, post, okPhoto, look, shut } from './photo.js';
 const $ = s => document.querySelector(s), room = cleanCode(new URLSearchParams(location.search).get('room')), store = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} } };
 let pid = store.get('who-pid'); if (!pid) store.set('who-pid', pid = uid());
 let net = null, linked = false, dead = null, joined = false, name = store.get('who-name') || '', st = null, endsAt = 0, choice = null, round = '', armed = null;
@@ -11,18 +12,18 @@ const buzz = p => { try { navigator.vibrate?.(p); } catch {} }, send = m => { ne
 function connect() {
   if (!room) { dead = ['Scan the code on the TV', 'This page needs the code from the big screen.']; return render(); }
   net?.stop(); net = keepLinked({ room, pid, meta: () => ({ name }), down() { linked = false; render(); }, gone() { dead = ["Can't reach the big screen", 'Check that its page is open, then tap Try again.']; render(); }, msg(m) {
-    if (m.t === 'full') { dead = ['This show is full', '16 people are playing already.']; net.stop(); net = null; return render(); } if (m.t === 'out') { dead = ['You’re out of the show', 'The host took you out. Tap Try again to come back.']; store.set('who-in', ''); net.stop(); net = null; return render(); } if (m.t !== 'st') return;
+    if (m.t === 'full') { dead = ['This show is full', '16 people are playing already.']; net.stop(); net = null; return render(); } if (m.t === 'out') { dead = ['You’re out of the show', 'The host took you out. Tap Try again to come back.']; store.set('who-in', ''); net.stop(); net = null; return render(); } if (m.t === 'face') { if (Number.isInteger(m.c) && okPhoto(m.d)) { faces.set(m.c, m); mugs(); } return; } if (m.t !== 'st') return;
     const was = st; linked = true; st = m; endsAt = m.left === null ? 0 : performance.now() + m.left * 1000; const k = m.r ? `${m.r.kind}${m.r.q}` : ''; if (k !== round) { round = k; choice = null; } if (m.r?.pick !== null && m.r?.pick !== undefined) choice = m.r.pick;
     if (was?.phase !== m.phase) { if (m.phase === 'pick') buzz(40); if (m.phase === 'rest' && m.r.star) { buzz([200, 80, 200]); sfx.chosen(); } } render();
   } });
 }
 
 /* ---------- pieces ---------- */
-const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, words = (h, p = '') => { put($('#title'), h); put($('#text'), p); $('#text').hidden = !p; }, face = c => `art/who/${c}.webp`;
+const put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, words = (h, p = '') => { put($('#title'), h); put($('#text'), p); $('#text').hidden = !p; }, faces = new Map(), real = c => { const v = st?.crew.find(p => p.c === c)?.v, f = faces.get(c); return v && f?.v === v ? f.d : null; }, dress = i => { const c = +i.dataset.c, d = real(c), u = d || `art/who/${c}.webp`; if (i.dataset.u !== u) { i.dataset.u = u; i.src = u; i.classList.toggle('real', !!d); } }, mugs = () => document.querySelectorAll('img[data-c]').forEach(dress);
 const btn = (id, label, go, off) => { const b = $(id); b.hidden = !label; if (label) { put(b, label); b.onclick = () => { wake(); go(); }; } b.disabled = !!off; };
 function el(tag, cls, text, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; e.append(...kids); return e; }
 let key = '', follow = null; function pad(k, cls, build) { const b = $('#pad'); if (key !== k) { key = k; follow = null; b.className = cls; b.replaceChildren(...build()); } follow?.(); } // built once, then only touched up, so a tap is never lost
-const none = () => pad('', '', () => []), pic = c => { const i = el('img'); i.src = face(c); i.alt = ''; i.draggable = false; return i; };
+const none = () => pad('', '', () => []), pic = c => { const i = el('img'); i.dataset.c = c; dress(i); i.alt = ''; i.draggable = false; return i; };
 function pick(o) { if (choice === o) return; choice = o; send({ t: 'pick', o }); sfx.picked(2); buzz(15); render(); }
 function choices() {
   const r = st.r, k = `${r.kind}|${r.q}|${r.opts}|${st.crew.map(p => p.name)}`; pad(k, r.kind === 'duel' ? 'two faces' : `names n${r.opts.length > 12 ? 3 : r.opts.length > 8 ? 2 : 1}`, () => {
@@ -32,17 +33,27 @@ const toss = () => pad('throw', 'throw', () => [[0, 'Tomato'], [1, 'Rose']].map(
 
 /* ---------- what this phone shows now ---------- */
 function render() {
-  document.body.dataset.step = dead ? 'dead' : !joined ? 'join' : !linked ? 'link' : st.phase; $('#form').hidden = joined || !!dead; btn('#main'); btn('#other'); const f = $('#face'), hosting = linked && !dead && st.boss; f.hidden = !(joined && st); if (joined && st && f.dataset.c !== String(st.me)) { f.dataset.c = st.me; f.src = face(st.me); } put($('#who'), joined && st ? st.crew.find(p => p.c === st.me)?.name || name : ''); $('#host').hidden = !hosting; if (!hosting && $('#sheet').open) $('#sheet').close(); if ($('#sheet').open) sheet();
+  document.body.dataset.step = dead ? 'dead' : !joined ? 'join' : !linked ? 'link' : st.phase; $('#form').hidden = joined || !!dead; btn('#main'); btn('#other'); const f = $('#face'), hosting = linked && !dead && st.boss; f.hidden = !(joined && st); if (joined && st) { f.dataset.c = st.me; mugs(); keepFace(); } put($('#who'), joined && st ? st.crew.find(p => p.c === st.me)?.name || name : ''); $('#host').hidden = !hosting; if (!hosting && $('#sheet').open) $('#sheet').close(); if ($('#sheet').open) sheet();
   if (dead) { none(); words(...dead); return btn('#main', 'Try again', () => location.reload()); } if (!joined) return none(); if (!linked) { none(); return words(st ? 'Getting you back in…' : 'Finding the show…', 'Keep this page open.'); }
   const p = st.phase, r = st.r;
   if (st.hold) { none(); words('Paused', `${st.host} will carry on in a moment.`); if (hosting) btn('#main', 'Carry on', () => host('hold')); return; }
-  if (p === 'lobby') { pad(`me${st.me}`, 'you', () => [pic(st.me)]); words('This is you', hosting ? 'You’re also the host. Start when everybody is here.' : `${st.host} starts the show.`); if (hosting) btn('#main', st.enough ? 'Start the show' : 'Waiting for 3 people', () => host('go'), !st.enough); return; }
+  if (p === 'lobby') { pad(`me${st.me}`, 'you', () => { const b = el('button', 'quiet'); b.onclick = pose; follow = () => put(b, real(st.me) || mine ? 'Take it again' : 'Use my real face'); return [pic(st.me), b]; }); words(real(st.me) ? 'Looking good' : 'This is you', hosting ? 'You’re also the host. Start when everybody is here.' : `${st.host} starts the show.`); if (hosting) btn('#main', st.enough ? 'Start the show' : 'Waiting for 3 people', () => host('go'), !st.enough); return; }
   if (p === 'how') { none(); words('Look up!', 'The TV explains the game in 20 seconds.'); if (hosting) btn('#main', 'We know, start', () => host('go')); return; }
   if (p === 'ask' || p === 'pick') { choices(); words(r.q, choice !== null ? 'Picked. You can still change it.' : r.kind === 'duel' ? 'Who will the room pick?' : 'Who will most people point at?'); if (hosting) btn('#other', 'Skip this question', () => host('skip')); return; }
   if (p === 'reveal') { none(); return words('Look up!', 'The fingers are coming out.'); }
   if (p === 'rest') { r.win.length && !r.star ? toss() : none(); words(r.star ? `“${r.title}”` : r.win.length ? `${r.win.join(' and ')}!` : 'Nobody agrees', r.star ? 'The room has spoken. Stand there and take it.' : !r.win.length ? 'You know each other so well.' : r.ok ? 'You called it. Throw something!' : 'Throw something!'); if (hosting) btn('#main', 'Next question', () => host('go')); return; }
   if (p === 'over') { if (!st.crowned) { none(); return words('Look up!', 'Somebody is about to be famous.'); } st.star || !st.win.length ? none() : toss(); words(st.star ? 'You’re the most wanted!' : st.win.length ? `Get ${st.win.join(' and ')}!` : 'Everybody behaved', st.star ? st.fate ? `Your punishment: ${st.fate}` : `${st.fingers} fingers. Impressive.` : `${st.fingers} ${st.fingers === 1 ? 'finger' : 'fingers'} pointed at you tonight.`); if (hosting) { btn('#main', 'Play again', () => host('go')); btn('#other', 'Change the setup', () => host('end')); } }
 }
+
+/* ---------- the selfie ---------- */
+let mine = null, sent = 0, shot = null; const cam = $('#cam'), eye = $('#eye');
+function keepFace() { if (mine && linked && !st.crew.find(p => p.c === st.me)?.v && performance.now() - sent > 5000) { sent = performance.now(); post(send, mine); } } // the TV page was loaded again and has forgotten it
+function frame(c) { shot = c; $('#still').hidden = !c; eye.hidden = !!c; if (c) $('#still').src = c.toDataURL('image/jpeg', .9); put($('#snap'), c ? 'Use it' : 'Take it'); put($('#nope'), c ? 'Again' : 'Cancel'); $('#snap').disabled = false; put($('#say'), c ? 'That’s going on the TV.' : 'Fill the oval. A silly face works best.'); }
+async function pose() { wake(); frame(null); $('#snap').disabled = true; if (!cam.open) cam.showModal(); const ok = await look(eye); if (ok === null || !cam.open) return; if (ok) { $('#snap').disabled = false; return; } put($('#say'), 'The camera is blocked here. Take the photo with the camera app instead.'); put($('#snap'), 'Open the camera app'); $('#snap').disabled = false; eye.hidden = true; }
+$('#snap').onclick = () => { wake(); if (shot) { mine = pack(shot); sent = performance.now(); post(send, mine); sfx.good(); buzz(20); cam.close(); return; } if (eye.hidden) return $('#file').click(); if (!eye.videoWidth) return; sfx.tap(); const c = crop(eye, eye.videoWidth, eye.videoHeight); shut(); frame(c); };
+$('#nope').onclick = () => { if (shot) pose(); else cam.close(); }; cam.onclose = () => { shut(); eye.srcObject = null; render(); };
+$('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); if (!cam.open) cam.showModal(); frame(crop(i, i.naturalWidth, i.naturalHeight)); } catch { put($('#say'), 'That picture did not work. Try another one.'); } finally { URL.revokeObjectURL(u); } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && cam.open && !shot && !eye.hidden) cam.close(); }); $('#face').onclick = () => { if (joined && linked) pose(); };
 
 /* ---------- the host's drawer ---------- */
 function sheet() {

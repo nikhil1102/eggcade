@@ -12,7 +12,7 @@ def serve(route):
 
 class Who(unittest.TestCase):
     @classmethod
-    def setUpClass(cls): cls.pw = sync_playwright().start(); cls.browser = cls.pw.chromium.launch(channel="chromium", args=["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"])
+    def setUpClass(cls): cls.pw = sync_playwright().start(); cls.browser = cls.pw.chromium.launch(channel="chromium", args=["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     @classmethod
     def tearDownClass(cls): cls.browser.close(); cls.pw.stop()
     def setUp(self):
@@ -39,7 +39,7 @@ class Who(unittest.TestCase):
             self.hurry("pick")
             for p in self.phones: p.wait_for_function("__point.st.phase === 'pick'"); p.evaluate("document.querySelector('#pad button').click()")
             self.hurry("reveal"); self.assertEqual(self.tv.evaluate("Math.max(...__who.game.round.votes.values())"), 4); self.hurry("rest"); self.tv.evaluate("() => { for (let i = 0; i < 50; i++) __who.step(.05); }"); h.wait_for_function("__point.st.phase === 'rest'"); h.click("#main:has-text('Next question')"); h.wait_for_function("__point.st.phase !== 'rest'"); seen += 1
-        self.assertEqual(seen, 5); self.tv.evaluate("() => { for (let i = 0; i < 90; i++) __who.step(.05); }"); h.wait_for_function("__point.st.crowned"); self.assertEqual(self.tv.evaluate("[...__who.game.stats.values()].reduce((n, s) => n + s.fingers, 0)"), 20); self.assertIn("most wanted", self.tv.inner_text("#card").lower()); h.click("#main:has-text('Play again')"); self.phase("ask")
+        self.assertEqual(seen, 5); self.tv.evaluate("() => { for (let i = 0; i < 90; i++) __who.step(.05); }"); h.wait_for_function("__point.st.crowned"); self.assertEqual(self.tv.evaluate("[...__who.game.stats.values()].reduce((n, s) => n + s.fingers, 0)"), 20); self.assertIn("most wanted", self.tv.inner_text("#poster").lower()); h.click("#main:has-text('Play again')"); self.phase("ask")
 
     def test_only_the_host_is_obeyed_and_nonsense_changes_nothing(self):
         self.begin("Priya", "Rahul", "Neha"); a, b, c = self.phones; b.evaluate("for (const m of ['go', 'skip', 'hold', 'end', 'out', 'give']) __point.send({ t: 'host', do: m, c: 0 })")
@@ -63,7 +63,7 @@ class Who(unittest.TestCase):
 
     def test_the_end_punishes_whoever_got_the_most_fingers(self):
         self.begin("Priya", "Rahul", "Neha"); self.tv.evaluate("() => { const g = __who.game; Object.assign(g.stats.get(1), { fingers: 9, titles: ['Haha ok', 'Slice of violence'] }); g.stats.get(0).fingers = 4; g.at = g.kinds.length; g.set('rest'); g.next(); __who.pump(); }"); b = self.phones[1]; b.wait_for_function("__point.st.phase === 'over'"); self.assertEqual(b.evaluate("[__point.st.crowned, __point.st.star, __point.st.win.length]"), [False, False, 0]) # not before the TV
-        self.tv.evaluate("() => { for (let i = 0; i < 160; i++) __who.step(.05); }"); b.wait_for_function("__point.st.fate"); t = self.tv.inner_text("#card"); self.assertIn("Rahul", t); self.assertIn("9 fingers", t); self.assertIn("Haha ok", t); self.assertIn(b.evaluate("__point.st.fate"), t); self.assertIn("most wanted", b.inner_text("#title"))
+        self.tv.evaluate("() => { for (let i = 0; i < 160; i++) __who.step(.05); }"); b.wait_for_function("__point.st.fate"); t = self.tv.inner_text("#poster"); self.assertIn("Rahul", t); self.assertIn("9 fingers", t); self.assertIn("Haha ok", t); self.assertIn(b.evaluate("__point.st.fate"), t); self.assertIn("most wanted", b.inner_text("#title"))
 
     def test_a_reload_comes_straight_back_and_late_people_join_in(self):
         self.begin("Priya", "Rahul", "Neha"); b = self.phones[1]; me = self.seat(b); b.evaluate("document.querySelector('#pad button').click()"); self.tv.wait_for_function("__who.game.round.picks.size === 1"); b.reload(); b.wait_for_function("window.__point?.st"); self.assertEqual([self.seat(b), b.evaluate("__point.choice !== null")], [me, True])
@@ -77,6 +77,29 @@ class Who(unittest.TestCase):
 
     def test_every_question_fits_on_the_board(self):
         self.begin("Priya", "Rahul", "Karthikeya"); bad = self.tv.evaluate("""async () => { const q = await import('./js/who/questions.js'), g = __who.game, card = document.querySelector('#card'), board = document.querySelector('#board'), out = []; for (const [t, w] of [...q.DID, ...q.WHO, ...q.WHO_BOLD, ...q.DUEL]) { if (!t.startsWith('Who') || !t.endsWith('?')) out.push(t); g.events = []; g.ask('who'); g.round.text = t; __who.pump(); const r = board.getBoundingClientRect(); if (r.bottom > innerHeight * .41 || card.scrollWidth > card.clientWidth) out.push([t, r.bottom / innerHeight]); } return out; }"""); self.assertEqual(bad, [])
+
+    def selfie(self, p): p.bring_to_front(); p.click("#pad button"); p.wait_for_function("document.querySelector('#eye').videoWidth > 0 && !document.querySelector('#snap').disabled"); p.click("#snap"); p.wait_for_selector("#still:not([hidden])"); p.click("#snap"); p.wait_for_function("document.querySelector('#face').classList.contains('real')")
+
+    def test_a_selfie_reaches_the_doll_and_every_phone_and_leaves_with_its_owner(self):
+        a, b = self.phone("Priya"), self.phone("Rahul"); self.selfie(a); self.assertFalse(a.evaluate("document.querySelector('#cam').open")); self.assertIsNone(a.evaluate("document.querySelector('#eye').srcObject")); self.assertTrue(self.tv.evaluate("!!__who.st.dolls[0].photo && !__who.st.dolls[1].photo"))
+        c = self.phone("Neha"); self.tv.evaluate("__who.start(); __who.begin()"); self.ask("who")
+        for p in (b, c): p.wait_for_function("document.querySelector('#pad img[data-c=\"0\"]')?.classList.contains('real')"); self.assertFalse(p.evaluate("document.querySelector('#pad img[data-c=\"1\"]').classList.contains('real')")) # also the one who came later
+        a.reload(); a.wait_for_function("document.querySelector('#face').classList.contains('real')"); self.assertTrue(self.tv.evaluate("!!__who.photos[0]"))
+        self.assertEqual(self.tv.evaluate("Object.keys(localStorage).concat(Object.keys(sessionStorage)).filter(k => (localStorage.getItem(k) || sessionStorage.getItem(k)).includes('data:image')).length"), 0)
+        a.goto("about:blank"); self.tv.wait_for_function("!__who.seats[0].here"); self.tv.evaluate("__who.lobby()"); self.assertEqual(self.tv.evaluate("[__who.photos.filter(Boolean).length, !!__who.st.dolls[0].photo]"), [0, False])
+
+    def test_a_forgetful_tv_gets_the_selfie_again(self):
+        a = self.phone("Priya"); self.selfie(a); self.tv.reload(); self.tv.wait_for_function("window.__who?.photos[0]", timeout=25000)
+
+    def test_strange_photos_are_dropped(self):
+        a = self.phone("Priya"); a.evaluate("""() => { const s = m => __point.send({ t: 'pic', ...m }), big = 'data:image/jpeg;base64,' + 'A'.repeat(400); s({ id: 1, i: 0, n: 1, d: 'https://example.com/x.jpg' }); s({ id: 2, i: 0, n: 1, d: big }); s({ id: 3, i: 0, n: 1, d: big.replace('jpeg', 'svg+xml') }); s({ id: 4, i: 1, n: 2, d: big }); s({ id: 5, i: 0, n: 99, d: big }); s({ id: 6, i: 0, n: 1, d: big + '"><img onerror=x>' }); s({ n: 1 }); s({ id: 7, i: 0, n: 1, d: 5 }); }"""); self.tv.wait_for_timeout(400)
+        self.assertEqual(self.tv.evaluate("[__who.photos.filter(Boolean).length, __who.seats.filter(Boolean).length, __who.phase]"), [0, 1, "lobby"])
+
+    def test_no_camera_offers_the_camera_app(self):
+        a = self.phone("Priya"); a.evaluate("() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Error('no')); }"); a.click("#pad button"); a.wait_for_selector("#snap:has-text('Open the camera app')"); a.evaluate("() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }"); self.assertTrue(a.evaluate("document.querySelector('#cam').open")); a.set_input_files("#file", str(ROOT / "docs/screenshots/start.jpg")); a.wait_for_selector("#still:not([hidden])"); a.click("#snap:has-text('Use it')"); self.tv.wait_for_function("__who.photos[0]")
+
+    def test_quick_fingers_do_not_make_the_room_wait(self):
+        waited = self.tv.evaluate("async () => { const { Game } = await import('./js/who/rules.js'), g = new Game([0, 1, 2, 3], { length: 'short' }); g.ask('who'); for (const i of [0, 1, 2, 3]) g.pick(i, g.round.options[0]); let t = 0; while (['ask', 'pick'].includes(g.phase) && t < 60) { g.tick(.1); t += .1; } return t; }"); self.assertLess(waited, 7)
 
     def test_pause_stops_the_clock(self):
         self.begin("Priya", "Rahul", "Neha"); self.hurry("pick"); a = self.phones[0]; a.evaluate("__point.send({ t: 'host', do: 'hold' })"); self.tv.wait_for_function("__who.hold"); self.tv.bring_to_front(); t = self.tv.evaluate("__who.game.left"); self.tv.wait_for_timeout(600); self.assertEqual(self.tv.evaluate("__who.game.left"), t); a.bring_to_front(); a.click("#main:has-text('Carry on')"); self.tv.wait_for_function("!__who.hold")

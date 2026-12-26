@@ -44,7 +44,7 @@ export class Game {
     for (const w of r.winners) this.stats.get(w).titles.push(r.title); r.unanimous = r.right.length === 1 && top > 2 && top === r.picks.size && r.kind === 'who'; r.self = r.kind === 'who' && r.right.length === 1 && r.picks.get(r.right[0]) === r.right[0]; r.second = Math.max(0, ...[...n].filter(([o]) => !r.right.includes(o)).map(([, v]) => v));
   }
   tick(dt) { this.left -= dt; if (this.left <= 0) this.timeUp(); }
-  timeUp() { const p = this.phase; if (p === 'ask') this.set('pick'); else if (p === 'pick') { this.count(); this.set('reveal'); } }
+  timeUp() { const p = this.phase; if (p === 'ask') { this.set('pick'); this.check(); } else if (p === 'pick') { this.count(); this.set('reveal'); } }
   revealed() { if (this.phase !== 'reveal') return; this.set('rest'); } // called by the screen when its show is over
   get target() { return this.phase === 'rest' ? this.round.winners : this.phase === 'over' ? this.wanted.l : []; } // who the tomatoes are for
   throw(i) { return this.seats.has(i) && this.target.length > 0 && !this.target.includes(i); }
