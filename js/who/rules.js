@@ -1,7 +1,7 @@
 // The whole game without any pictures: which question comes, who picked whom, and who collects the most fingers.
 import { DID, WHO, WHO_BOLD, DUEL } from './questions.js';
 export const LEAST = 3, MOST = 16, LENGTHS = { short: 5, normal: 8, long: 12 };
-export const TIME = { ask: 4.5, pick: 30 };
+export const TIME = { ask: 4.5, pick: 15 };
 export const cleanName = v => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
 export const mixed = (l, rand = Math.random) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ORDER = ['who', 'who', 'duel', 'who', 'who', 'duel', 'who', 'who', 'duel', 'who', 'who', 'duel'];
